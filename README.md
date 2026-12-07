@@ -27,7 +27,7 @@
 
 ## 构建
 
-需要 JDK 17 和 Android SDK（compileSdk 36）。Gradle 用仓库自带的 wrapper（8.14.3）。
+需要 JDK 17 和 Android SDK（compileSdk 37）。Gradle 用仓库自带的 wrapper（9.7.1）。
 
 ```bash
 ./gradlew assembleDebug testDebugUnitTest

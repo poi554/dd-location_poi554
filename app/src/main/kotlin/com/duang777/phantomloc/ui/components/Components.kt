@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -275,8 +274,7 @@ fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier {
     return pressable(source = source, pressedScale = 0.98f, onClick = onClick)
 }
 
-/** 圆形滑块头 + 连续的粗轨道，比默认的竖条样式更接近品牌的圆润感。 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 滑杆。1.5.0 的默认样式就是 expressive 的粗轨道加竖条滑块，这里只换配色。 */
 @Composable
 fun PhantomSlider(
     value: Float,
@@ -285,31 +283,17 @@ fun PhantomSlider(
     modifier: Modifier = Modifier,
     steps: Int = 0,
 ) {
-    val source = remember { MutableInteractionSource() }
-    val colors = SliderDefaults.colors(
-        thumbColor = MaterialTheme.colorScheme.primary,
-        activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    )
     Slider(
         value = value.coerceIn(valueRange.start, valueRange.endInclusive),
         onValueChange = onValueChange,
         modifier = modifier,
         valueRange = valueRange,
         steps = steps,
-        interactionSource = source,
-        colors = colors,
-        thumb = { SliderDefaults.Thumb(source, colors = colors, thumbSize = DpSize(24.dp, 24.dp)) },
-        track = { state ->
-            SliderDefaults.Track(
-                sliderState = state,
-                colors = colors,
-                thumbTrackGapSize = 0.dp,
-                trackInsideCornerSize = 4.dp,
-                drawStopIndicator = null,
-                modifier = Modifier.height(8.dp),
-            )
-        },
+        colors = SliderDefaults.colors(
+            thumbColor = MaterialTheme.colorScheme.primary,
+            activeTrackColor = MaterialTheme.colorScheme.primary,
+            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ),
     )
 }
 

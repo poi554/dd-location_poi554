@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -15,7 +14,7 @@ val amapKey: String = localProps.getProperty("AMAP_KEY", "").trim()
 
 android {
     namespace = "com.duang777.phantomloc"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.duang777.phantomloc"
