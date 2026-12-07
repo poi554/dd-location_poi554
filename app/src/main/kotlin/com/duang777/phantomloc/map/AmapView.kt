@@ -149,7 +149,6 @@ fun AmapView(
         }
     }
 
-    // 选中点
     DisposableEffect(aMap, picked) {
         var marker: Marker? = null
         if (picked != null) {
@@ -160,7 +159,6 @@ fun AmapView(
         onDispose { marker?.remove() }
     }
 
-    // 路线折线 + 编号点
     DisposableEffect(aMap, route) {
         var line: Polyline? = null
         val markers = mutableListOf<Marker>()
@@ -187,7 +185,6 @@ fun AmapView(
         }
     }
 
-    // 模拟位置：脉冲标记，位置跟着状态走
     var simulatedMarker by remember { mutableStateOf<Marker?>(null) }
     val currentSimulated by rememberUpdatedState(simulated)
     LaunchedEffect(aMap) {
@@ -210,7 +207,6 @@ fun AmapView(
     }
     DisposableEffect(aMap) { onDispose { simulatedMarker?.remove(); simulatedMarker = null } }
 
-    // 相机指令
     LaunchedEffect(aMap, camera) {
         when (camera) {
             null -> Unit

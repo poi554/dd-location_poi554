@@ -141,8 +141,6 @@ fun BottomPanel(vm: HomeViewModel, ui: HomeUiState, runKind: RunKind, modifier: 
     }
 }
 
-// 定点：未开始
-
 @Composable
 private fun IdlePointPanel(vm: HomeViewModel, ui: HomeUiState) {
     val favorites by PhantomApp.graph.favorites.items.collectAsState()
@@ -178,8 +176,6 @@ private fun IdlePointPanel(vm: HomeViewModel, ui: HomeUiState) {
         PillButton("开始模拟", onClick = vm::startHold, icon = Icons.Rounded.PlayArrow, enabled = picked != null, modifier = Modifier.fillMaxWidth())
     }
 }
-
-// 定点：运行中
 
 @Composable
 private fun RunningHoldPanel(vm: HomeViewModel, ui: HomeUiState) {
@@ -227,8 +223,6 @@ private fun RunningHoldPanel(vm: HomeViewModel, ui: HomeUiState) {
         }
     }
 }
-
-// 路线：编辑
 
 @Composable
 private fun EditRoutePanel(vm: HomeViewModel, ui: HomeUiState) {
@@ -289,8 +283,6 @@ private fun EditRoutePanel(vm: HomeViewModel, ui: HomeUiState) {
 
     if (saving) SaveRouteDialog(onDismiss = { saving = false }, onSave = { name -> saving = false; vm.saveRoute(name) })
 }
-
-// 路线：运行中
 
 @Composable
 private fun RunningRoutePanel() {
@@ -364,8 +356,6 @@ private fun RunningRoutePanel() {
         }
     }
 }
-
-// 共用
 
 @Composable
 private fun StopButton(modifier: Modifier = Modifier) {
