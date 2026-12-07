@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -89,29 +88,21 @@ internal fun JoystickContent(onStop: () -> Unit) {
     }
 }
 
-/** 通过屏幕坐标拖动整个悬浮窗。点按（位移很小）回调 [onTap]。 */
+/** 按触点的屏幕坐标拖动整个悬浮窗。点按（位移很小）回调 [onTap]。 */
 @Composable
 private fun Modifier.dragOverlay(onTap: (() -> Unit)? = null): Modifier {
-    val view = LocalView.current
     val slop = with(LocalDensity.current) { 8.dp.toPx() }
     return pointerInput(onTap) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            val origin = IntArray(2)
-            view.getLocationOnScreen(origin)
-            var lastX = origin[0] + down.position.x
-            var lastY = origin[1] + down.position.y
-            val startX = lastX
-            val startY = lastY
+            val start = JoystickOverlay.pointerOnScreen()
+            var last = start
             var moved = false
             drag(down.id) { change ->
-                view.getLocationOnScreen(origin)
-                val x = origin[0] + change.position.x
-                val y = origin[1] + change.position.y
-                if (hypot(x - startX, y - startY) > slop) moved = true
-                if (moved) JoystickOverlay.moveBy(x - lastX, y - lastY)
-                lastX = x
-                lastY = y
+                val now = JoystickOverlay.pointerOnScreen()
+                if (hypot(now.x - start.x, now.y - start.y) > slop) moved = true
+                if (moved) JoystickOverlay.moveBy(now.x - last.x, now.y - last.y)
+                last = now
                 change.consume()
             }
             if (!moved) onTap?.invoke()
@@ -300,7 +291,6 @@ private fun JoystickPad(enabled: Boolean) {
             if (glow > 0f) {
                 drawCircle(color = Mint.copy(alpha = 0.18f * glow), radius = r)
             }
-            // 四个方向刻度
             val tick = 5.dp.toPx()
             val inset = 9.dp.toPx()
             val c = Color(0x66FFFFFF)
@@ -309,7 +299,6 @@ private fun JoystickPad(enabled: Boolean) {
             drawLine(c, Offset(inset, center.y), Offset(inset + tick, center.y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
             drawLine(c, Offset(this.size.width - inset, center.y), Offset(this.size.width - inset - tick, center.y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
         }
-        // 摇杆头
         Box(
             Modifier
                 .offset { IntOffset(shown.x.roundToInt(), shown.y.roundToInt()) }

@@ -7,11 +7,13 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
-import android.view.View
+import android.view.MotionEvent
 import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
@@ -29,6 +31,7 @@ import com.duang777.phantomloc.ui.theme.PhantomTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.roundToInt
 
 /**
  * 悬浮摇杆。窗口由 WindowManager 直接添加，里面是一个 ComposeView；
@@ -83,10 +86,29 @@ object JoystickOverlay {
         host?.moveBy(dx, dy)
     }
 
+    /**
+     * 当前触点在屏幕上的位置。取自 MotionEvent.rawX/rawY，不依赖窗口位置，
+     * 窗口在手指下面移动时也不会算错。
+     */
+    internal fun pointerOnScreen(): Offset = host?.view?.let { Offset(it.rawX, it.rawY) } ?: Offset.Zero
+
+    /** 窗口根视图：在事件分发给 Compose 之前先记下屏幕坐标。 */
+    private class RawTouchFrame(context: Context) : FrameLayout(context) {
+        var rawX = 0f
+        var rawY = 0f
+
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            rawX = ev.rawX
+            rawY = ev.rawY
+            return super.dispatchTouchEvent(ev)
+        }
+    }
+
     private class Host(private val context: Context) {
         private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         private val owner = OverlayOwner()
-        private val view = ComposeView(context)
+        private val compose = ComposeView(context)
+        val view = RawTouchFrame(context).apply { addView(compose) }
         private val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -112,8 +134,8 @@ object JoystickOverlay {
             view.setViewTreeLifecycleOwner(owner)
             view.setViewTreeSavedStateRegistryOwner(owner)
             view.setViewTreeViewModelStoreOwner(owner)
-            view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            view.setContent {
+            compose.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            compose.setContent {
                 PhantomTheme {
                     JoystickContent(onStop = { com.duang777.phantomloc.sim.SimController.stop() })
                 }
@@ -131,15 +153,15 @@ object JoystickOverlay {
                     // 已经被系统移除。
                 }
             }
-            view.disposeComposition()
+            compose.disposeComposition()
         }
 
         fun moveBy(dx: Float, dy: Float) {
             val metrics = context.resources.displayMetrics
             val maxX = (metrics.widthPixels - view.width).coerceAtLeast(0)
             val maxY = (metrics.heightPixels - view.height).coerceAtLeast(0)
-            params.x = (params.x + dx.toInt()).coerceIn(0, maxX)
-            params.y = (params.y + dy.toInt()).coerceIn(0, maxY)
+            params.x = (params.x + dx.roundToInt()).coerceIn(0, maxX)
+            params.y = (params.y + dy.roundToInt()).coerceIn(0, maxY)
             posX = params.x
             posY = params.y
             if (view.windowToken != null) wm.updateViewLayout(view, params)
