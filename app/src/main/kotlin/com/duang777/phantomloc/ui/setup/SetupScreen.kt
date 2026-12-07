@@ -239,8 +239,8 @@ private fun VendorTipCard() {
                 Text("华为 / 小米 / OPPO / vivo 保活提示", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.phantom.onWarningContainer)
             }
             val color = MaterialTheme.phantom.onWarningContainer
-            TipLine("华为 / 荣耀（HarmonyOS 4 及以下）", "设置 → 应用和服务 → 应用启动管理 → 幻影定位 → 关闭自动管理，改为「手动管理」，三个开关（自启动、关联启动、后台活动）全部打开。", color)
-            TipLine("小米 / Redmi（HyperOS、MIUI）", "设置 → 应用设置 → 应用管理 → 幻影定位：「自启动」打开，省电策略选「无限制」。", color)
+            TipLine("华为 / 荣耀（HarmonyOS 4 及以下）", "设置 → 应用和服务 → 应用启动管理 → DD定位 → 关闭自动管理，改为「手动管理」，三个开关（自启动、关联启动、后台活动）全部打开。", color)
+            TipLine("小米 / Redmi（HyperOS、MIUI）", "设置 → 应用设置 → 应用管理 → DD定位：「自启动」打开，省电策略选「无限制」。", color)
             TipLine("OPPO / vivo / 一加", "应用详情里打开「允许自启动」「允许后台运行」，电池设置为「不限制」。", color)
         }
     }

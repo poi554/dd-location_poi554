@@ -1,4 +1,4 @@
-# 幻影定位 (PhantomLoc) 设计
+# DD定位 设计
 
 目标：一个好看、免 Root 的安卓虚拟定位 App。支持安卓 8+ 和华为 HarmonyOS 4.x 及以下（不依赖 GMS）。HarmonyOS NEXT 没有三方模拟定位接口，不在范围内。
 

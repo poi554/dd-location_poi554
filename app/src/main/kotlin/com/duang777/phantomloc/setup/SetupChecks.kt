@@ -19,7 +19,7 @@ enum class SetupStep(val title: String, val summary: String, val required: Boole
     NOTIFICATION("通知权限", "显示模拟中的通知，并提供停止 / 暂停按钮（Android 13+）", false),
     OVERLAY("悬浮窗权限", "在其他应用上方显示摇杆，边玩边走", false),
     DEVELOPER_OPTIONS("开启开发者选项", "关于手机里连点「版本号」7 次，再输入锁屏密码", true),
-    MOCK_APP("选为模拟位置信息应用", "开发者选项 → 选择模拟位置信息应用 → 幻影定位", true),
+    MOCK_APP("选为模拟位置信息应用", "开发者选项 → 选择模拟位置信息应用 → DD定位", true),
     BATTERY("忽略电池优化", "避免锁屏或切到后台后，系统把模拟服务杀掉", false),
 }
 

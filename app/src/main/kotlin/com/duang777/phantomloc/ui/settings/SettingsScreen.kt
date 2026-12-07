@@ -109,7 +109,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSetup: () -> Unit) {
             }
 
             SectionCard(title = "关于") {
-                Text("幻影定位 ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
+                Text("DD定位 ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
                 Hint("免 Root 虚拟定位，只使用系统「模拟位置信息应用」机制，不依赖 Google 服务。仅供开发调试和隐私保护等合法用途，请遵守当地法律与各应用的服务条款。")
             }
             Spacer(Modifier.height(16.dp))
