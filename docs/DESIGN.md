@@ -33,7 +33,7 @@ sealed interface SimState {
 }
 
 sealed interface SimMode {
-    data object Hold : SimMode                 // 定点；摇杆输入会移动 position
+    data class Hold(val maxSpeedMps: Float) : SimMode   // 定点；摇杆满推时按 maxSpeedMps 移动 position
     data class Route(
         val plan: RoutePlan,
         val traveledMeters: Double,
@@ -41,14 +41,14 @@ sealed interface SimMode {
     ) : SimMode
 }
 
-data class RoutePlan(val points: List<Wgs84>, val speedMps: Float, val loop: Boolean)
-data class JoystickInput(val angleDeg: Float, val magnitude: Float) // magnitude 0..1
-enum class SpeedMode(val mps: Float) { WALK(1.4f), RUN(3.5f), BIKE(6.0f) }
+data class RoutePlan(val points: List<Wgs84>, val speedMps: Float, val loop: Boolean)  // 至少 2 个点
+data class JoystickInput(val angleDeg: Float, val magnitude: Float) // angleDeg 0 = 正北，顺时针；magnitude 0..1
+enum class SpeedMode(val mps: Float, val label: String) { WALK(1.4f, "步行"), RUN(3.5f, "跑步"), BIKE(6.0f, "骑行") }
 ```
 
 `SimEngine.step(state, input, dtSec): SimState` 是纯函数，负责全部移动逻辑：摇杆位移、沿路线插值、循环、到终点停住。单元测试只测它。
 
-`SimController`（进程内单例）持有 `StateFlow<SimState>` 和摇杆输入，对外提供 `startHold(p)`、`startRoute(plan)`、`teleport(p)`、`pauseRoute()`、`stop()`。UI、悬浮窗、服务都只通过它交互。
+`SimController`（进程内单例）持有 `StateFlow<SimState>`、摇杆输入、当前速度档、开始时间和启动失败原因，对外提供 `startHold(p)`、`startRoute(plan)`、`teleport(p)`、`pauseRoute()` / `resumeRoute()`、`stop()`。UI、悬浮窗、服务都只通过它交互。
 
 ## 模块（单 app 模块，按包分）
 
@@ -68,3 +68,17 @@ enum class SpeedMode(val mps: Float) { WALK(1.4f), RUN(3.5f), BIKE(6.0f) }
 - 包名 `com.duang777.phantomloc`，debug 和 release 都用 `keystore/phantomloc.jks` 签名（SHA1 固定，高德 Key 依赖它）。
 - 高德 Key 写在 `local.properties` 的 `AMAP_KEY=`，通过 manifestPlaceholders 注入。没有 Key 时 App 照常运行，并显示提示条。
 - 合规：创建地图和搜索之前，先调用 `MapsInitializer.updatePrivacyShow/updatePrivacyAgree` 和 `ServiceSettings.updatePrivacyShow/updatePrivacyAgree`，由首次启动同意页触发。
+
+## 实现与设计的差异
+
+以下几处与最初设计不同，原因都来自实际跑起来才暴露的问题。
+
+- `SimMode.Hold` 从 `data object` 改成 `data class Hold(maxSpeedMps)`。悬浮窗的速度档要在不改 `SimEngine.step` 签名的前提下影响摇杆移动，所以最大速度必须跟着状态走，`step` 才能保持纯函数。
+- 循环路线是首尾相连的闭环（终点接回起点），不是回到起点重新开始。这样终点到起点那一段也会被走到，没有瞬移。
+- 非循环路线走到终点后，状态保持 `Running(Route)` 且速度为 0，由 `Route.finished` 判断，不回到 `Idle`。通知和面板才能显示「已到达终点」。`RoutePlan` 要求至少 2 个点，由构造函数校验。
+- 通知上的「暂停 / 继续」只在路线模式出现。定点模式没有可暂停的东西。
+- 地图点击不用高德的 `OnMapClickListener`。点到 POI 文字时高德会吞掉事件，回调根本不触发，路线点会丢。改成监听 `OnMapTouchListener`，在按下到抬起之间位移小于触摸阈值、时间短于 300ms 时，用 `projection.fromScreenLocation` 取点，再从 GCJ-02 转成 WGS-84。
+- 悬浮摇杆的拖动用 `MotionEvent.rawX/rawY`。窗口在手指下面移动时，用局部坐标加窗口位置会因为布局更新有延迟而算错，位移会被放大。窗口根视图是一个 `FrameLayout`，在分发给 Compose 之前先记下屏幕坐标。Lifecycle、SavedState、ViewModelStore 三个 owner 也必须设在这个根视图上，Compose 的 `WindowRecomposer` 从窗口根视图查找 owner。
+- 悬浮窗面板不加 `shadow`。窗口大小就是内容大小，阴影被裁成方形，还会透过半透明背景露出来。
+- `PhantomApp.onCreate` 里调用 `MockProviders.clearStale`。进程被杀或崩溃时系统会保留测试定位源，并一直报最后的位置，下一次启动时先移除。
+- 注入三个源时，每个源单独 `try/catch`，失败原因分 `NOT_MOCK_APP`（SecurityException）和 `NO_PROVIDER`，首页据此引导用户去设置。
