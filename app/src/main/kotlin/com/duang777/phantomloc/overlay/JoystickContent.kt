@@ -74,7 +74,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val GlassBase = Color(0xEB161830)
+private val GlassBase = Color(0xF2161830)
 private val GlassStroke = Color(0x33FFFFFF)
 
 @Composable
@@ -126,7 +126,6 @@ private fun Bubble(onExpand: () -> Unit) {
     Box(
         Modifier
             .size(56.dp)
-            .shadow(10.dp, CircleShape)
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(Brand, Color(0xFF7C6CFF))))
             .border(2.dp, accent.copy(alpha = 0.9f), CircleShape)
@@ -149,7 +148,6 @@ private fun ExpandedPanel(onCollapse: () -> Unit, onStop: () -> Unit) {
     Column(
         Modifier
             .width(212.dp)
-            .shadow(14.dp, RoundedCornerShape(28.dp))
             .clip(RoundedCornerShape(28.dp))
             .background(GlassBase)
             .border(1.dp, GlassStroke, RoundedCornerShape(28.dp))
