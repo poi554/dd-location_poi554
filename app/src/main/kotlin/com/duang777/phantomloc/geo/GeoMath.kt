@@ -98,3 +98,7 @@ class RoutePath(points: List<Wgs84>, loop: Boolean) {
         return seg
     }
 }
+
+/** 在 [maxMeters] 半径的圆盘内随机偏一点，模拟真实 GPS 的微小抖动。 */
+fun Wgs84.jittered(random: kotlin.random.Random, maxMeters: Double): Wgs84 =
+    offset(random.nextDouble(0.0, 360.0), maxMeters * kotlin.math.sqrt(random.nextDouble()))

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 脉冲圈 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,70m-22,0a22,10 0,1 1,44 0a22,10 0,1 1,-44 0"
+        android:strokeAlpha="0.55"
+        android:strokeColor="#FF16C79A"
+        android:strokeWidth="3" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,70m-14,0a14,6.4 0,1 1,28 0a14,6.4 0,1 1,-28 0"
+        android:strokeColor="#FF16C79A"
+        android:strokeWidth="3" />
+    <!-- 定位针 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,26C45.7,26 39,32.7 39,41c0,11.2 15,27 15,27s15,-15.8 15,-27C69,32.7 62.3,26 54,26zM54,47c-3.3,0 -6,-2.7 -6,-6s2.7,-6 6,-6 6,2.7 6,6 -2.7,6 -6,6z" />
+</vector>
