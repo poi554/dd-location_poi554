@@ -45,10 +45,11 @@ object JoystickOverlay {
     private val _showing = MutableStateFlow(false)
     val showing: StateFlow<Boolean> = _showing.asStateFlow()
 
-    /** 摇杆折叠成小气泡时为 false。跨一次显示 / 隐藏保持。 */
-    internal var expanded by mutableStateOf(true)
+    /** 摇杆折叠成小气泡时为 false。每次显示都从收起的小球开始。 */
+    internal var expanded by mutableStateOf(false)
+        private set
 
-    private var posX = 24
+    private var posX = -1
     private var posY = -1
 
     fun canShow(context: Context): Boolean = Settings.canDrawOverlays(context)
@@ -57,6 +58,7 @@ object JoystickOverlay {
         val appContext = context.applicationContext
         main.post {
             if (host != null || !canShow(appContext)) return@post
+            expanded = false
             host = Host(appContext).also {
                 try {
                     it.attach()
@@ -79,6 +81,17 @@ object JoystickOverlay {
 
     fun toggle(context: Context) {
         if (_showing.value) hide() else show(context)
+    }
+
+    /** 展开 / 收起。窗口尺寸变化后会按新尺寸挪回屏幕内，收起时贴到最近的一侧。 */
+    internal fun setExpanded(value: Boolean) {
+        expanded = value
+        host?.settleAfterResize()
+    }
+
+    /** 小球松手后贴到最近的左右边缘。 */
+    internal fun snapToEdge() {
+        host?.settle(snap = true)
     }
 
     /** 拖动时由悬浮窗内部调用，dx/dy 为屏幕像素。 */
@@ -109,6 +122,7 @@ object JoystickOverlay {
         private val owner = OverlayOwner()
         private val compose = ComposeView(context)
         val view = RawTouchFrame(context).apply { addView(compose) }
+        private val density = context.resources.displayMetrics.density
         private val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -124,7 +138,10 @@ object JoystickOverlay {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            if (posY < 0) posY = (context.resources.displayMetrics.heightPixels * 0.3f).toInt()
+            val metrics = context.resources.displayMetrics
+            // 默认是屏幕右侧中部的收起小球（52dp，离边 6dp）。
+            if (posX < 0) posX = metrics.widthPixels - (58 * density).toInt()
+            if (posY < 0) posY = (metrics.heightPixels * 0.42f).toInt()
             x = posX
             y = posY
         }
@@ -154,6 +171,36 @@ object JoystickOverlay {
                 }
             }
             compose.disposeComposition()
+        }
+
+        /** 窗口尺寸变了（展开 / 收起）：等布局完成再把它挪回屏幕内，并以变化前的中心判断该贴哪一侧。 */
+        fun settleAfterResize() {
+            val centerBefore = params.x + view.width / 2f
+            val listener = object : android.view.View.OnLayoutChangeListener {
+                override fun onLayoutChange(v: android.view.View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                    if (r - l == or - ol && b - t == ob - ot) return
+                    v.removeOnLayoutChangeListener(this)
+                    v.post { settle(snap = !expanded, referenceCenterX = centerBefore) }
+                }
+            }
+            view.addOnLayoutChangeListener(listener)
+        }
+
+        fun settle(snap: Boolean, referenceCenterX: Float = params.x + view.width / 2f) {
+            if (view.windowToken == null) return
+            val metrics = context.resources.displayMetrics
+            val maxX = (metrics.widthPixels - view.width).coerceAtLeast(0)
+            val maxY = (metrics.heightPixels - view.height).coerceAtLeast(0)
+            val low = (6 * density).toInt().coerceAtMost(maxX)
+            val high = (maxX - low).coerceAtLeast(low)
+            params.x = when {
+                snap -> if (referenceCenterX < metrics.widthPixels / 2f) low else high
+                else -> params.x.coerceIn(low, high)
+            }
+            params.y = params.y.coerceIn(0, maxY)
+            posX = params.x
+            posY = params.y
+            wm.updateViewLayout(view, params)
         }
 
         fun moveBy(dx: Float, dy: Float) {

@@ -1,29 +1,28 @@
 package com.duang777.phantomloc.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +31,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,10 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -62,10 +59,7 @@ import com.duang777.phantomloc.sim.SimController
 import com.duang777.phantomloc.sim.SimMode
 import com.duang777.phantomloc.sim.SimState
 import com.duang777.phantomloc.ui.components.FloatingSurface
-import com.duang777.phantomloc.ui.components.MapFab
 import com.duang777.phantomloc.ui.components.SoftIconButton
-import com.duang777.phantomloc.ui.components.clickableNoRipple
-import com.duang777.phantomloc.ui.theme.phantom
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -84,14 +78,13 @@ fun HomeScreen(
     onOpenSetup: () -> Unit,
     vm: HomeViewModel = viewModel(),
 ) {
-    val context = LocalContext.current
     val ui by vm.ui.collectAsState()
     val flags by PhantomApp.graph.flags.flow.collectAsState()
     val simState = SimController.state.collectAsState()
     val runKind by remember { SimController.state.map(::kindOf).distinctUntilChanged() }.collectAsState(kindOf(SimController.state.value))
     val failure by SimController.failure.collectAsState()
 
-    var panelHeightPx by remember { mutableIntStateOf(0) }
+    var stackHeightPx by remember { mutableIntStateOf(0) }
     var showCoordinateDialog by remember { mutableStateOf(false) }
     val snackbars = remember { SnackbarHostState() }
     val missing = rememberMissingSteps()
@@ -123,7 +116,12 @@ fun HomeScreen(
         if (result == SnackbarResult.ActionPerformed) onOpenSetup()
     }
 
-    val panelHeight = with(LocalDensity.current) { panelHeightPx.toDp() }
+    val density = LocalDensity.current
+    val stackHeight = with(density) { stackHeightPx.toDp() }
+    val canStart = when (ui.tab) {
+        HomeTab.POINT -> ui.picked != null
+        HomeTab.ROUTE -> ui.routePoints.size >= 2
+    }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         AmapView(
@@ -137,26 +135,29 @@ fun HomeScreen(
             route = if (runKind == RunKind.ROUTE) {
                 ((simState.value as? SimState.Running)?.mode as? SimMode.Route)?.plan?.points.orEmpty()
             } else if (ui.tab == HomeTab.ROUTE) ui.routePoints else emptyList(),
+            traveled = {
+                ((simState.value as? SimState.Running)?.mode as? SimMode.Route)
+                    ?.let { traveledPoints(it.plan, it.traveledMeters) }
+                    .orEmpty()
+            },
             simulated = { (simState.value as? SimState.Running)?.position },
             camera = ui.camera,
-            logoBottomMarginPx = panelHeightPx + with(LocalDensity.current) { 32.dp.roundToPx() },
+            logoBottomMarginPx = stackHeightPx + with(density) { 8.dp.roundToPx() },
             onTap = vm::onMapTap,
         )
 
         StatusBarScrim()
 
         Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SearchPill(
-                    query = ui.query,
-                    onQueryChange = vm::onQueryChange,
-                    onSubmit = vm::submitQuery,
-                    onClear = vm::clearQuery,
-                    onOpenLibrary = onOpenLibrary,
-                    modifier = Modifier.weight(1f),
-                )
-                MapFab(Icons.Rounded.Settings, "设置", onClick = onOpenSettings, size = 56.dp)
-            }
+            SearchPill(
+                query = ui.query,
+                onQueryChange = vm::onQueryChange,
+                onSubmit = vm::submitQuery,
+                onClear = vm::clearQuery,
+                onOpenLibrary = onOpenLibrary,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(10.dp))
             if (ui.query.isNotBlank()) {
                 SuggestionsCard(ui.suggestions, ui.searchStatus, onPick = vm::pick)
@@ -176,41 +177,56 @@ fun HomeScreen(
 
         Column(
             Modifier
-                .align(Alignment.BottomEnd)
+                .align(Alignment.BottomCenter)
+                .onSizeChanged { stackHeightPx = it.height }
                 .navigationBarsPadding()
-                .padding(end = 16.dp, bottom = panelHeight + 28.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (runKind != RunKind.ROUTE) {
-                MapFab(Icons.Rounded.EditLocationAlt, "输入坐标", onClick = { showCoordinateDialog = true })
-            }
-            MapFab(Icons.Rounded.MyLocation, "回到位置", onClick = {
-                val target = (simState.value as? SimState.Running)?.position ?: ui.picked?.position ?: vm.initialCenter
-                vm.centerOn(target)
-            })
+            ContextCard(vm = vm, ui = ui, runKind = runKind)
+            HomeToolbar(
+                tab = when (runKind) {
+                    RunKind.HOLD -> HomeTab.POINT
+                    RunKind.ROUTE -> HomeTab.ROUTE
+                    RunKind.IDLE -> ui.tab
+                },
+                onTab = vm::selectTab,
+                runKind = runKind,
+                canStart = canStart,
+                onStart = if (ui.tab == HomeTab.POINT) vm::startHold else vm::startRoute,
+                onStop = SimController::stop,
+                onCoordinate = { showCoordinateDialog = true },
+            )
         }
 
-        BottomPanel(
-            vm = vm,
-            ui = ui,
-            runKind = runKind,
+        FloatingSurface(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .onSizeChanged { panelHeightPx = it.height },
-        )
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = stackHeight + 12.dp)
+                .size(56.dp),
+            shape = CircleShape,
+        ) {
+            Box(
+                Modifier.fillMaxSize().clickable {
+                    val target = (simState.value as? SimState.Running)?.position ?: ui.picked?.position ?: vm.initialCenter
+                    vm.centerOn(target)
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.MyLocation, contentDescription = "回到位置", tint = MaterialTheme.colorScheme.onSurface)
+            }
+        }
 
         SnackbarHost(
             hostState = snackbars,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = panelHeight + 28.dp, start = 16.dp, end = 16.dp),
+                .padding(bottom = stackHeight + 12.dp, start = 16.dp, end = 16.dp),
         ) { data ->
             Snackbar(
                 snackbarData = data,
-                shape = RoundedCornerShape(20.dp),
+                shape = MaterialTheme.shapes.medium,
                 containerColor = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 actionColor = MaterialTheme.colorScheme.inversePrimary,
@@ -247,26 +263,21 @@ private fun rememberMissingSteps(): List<com.duang777.phantomloc.setup.SetupStep
 
 @Composable
 private fun NoticeBanner(text: String, onDismiss: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.phantom.warningContainer,
-        shadowElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.phantom.onWarningContainer, modifier = Modifier.height(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(text, color = MaterialTheme.phantom.onWarningContainer, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            SoftIconButton(Icons.Rounded.Close, "关闭提示", onClick = onDismiss, tint = MaterialTheme.phantom.onWarningContainer, size = 36.dp)
+    FloatingSurface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, elevation = 4.dp) {
+        Row(Modifier.padding(start = 16.dp, top = 2.dp, bottom = 2.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.width(12.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            SoftIconButton(Icons.Rounded.Close, "关闭提示", onClick = onDismiss)
         }
     }
 }
 
 @Composable
 private fun SetupHint(count: Int, onClick: () -> Unit) {
-    FloatingSurface(shape = CircleShape, elevation = 6.dp, modifier = Modifier.clickableNoRipple(onClick)) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.height(18.dp))
+    FloatingSurface(shape = CircleShape, elevation = 4.dp, modifier = Modifier.clickable(onClick = onClick)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.height(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("还有 $count 项必需设置没完成，点此处理", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
         }

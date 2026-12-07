@@ -2,13 +2,19 @@ package com.duang777.phantomloc.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-/** 品牌靛紫，主操作和选中态。 */
-val Brand = Color(0xFF5B5BF7)
-val BrandSoft = Color(0xFFA9A9FF)
+/** Ink / Paper / Volt。只有这三种角色色，其余都是它们的明度变化。 */
+val InkLight = Color(0xFF111318)
+val InkDark = Color(0xFFF2F3EE)
 
-/** 运行态薄荷绿。 */
-val Mint = Color(0xFF16C79A)
-val MintDeep = Color(0xFF0E8F6F)
+val PaperLight = Color(0xFFFFFFFF)
+val PaperDark = Color(0xFF15171C)
 
-val Amber = Color(0xFFF5A524)
-val Danger = Color(0xFFE5484D)
+/** 荧光黄绿，只表示「正在模拟」。必须配 Ink 字，白字在它上面看不清。 */
+val Volt = Color(0xFFD7FF3F)
+
+/** 只用于停止。 */
+val StopLight = Color(0xFFFF5A36)
+val StopDark = Color(0xFFFF6A4A)
+
+/** 不随主题变化的深色 Ink，放在 Volt 和 Stop 上面当文字和图标。 */
+val OnAccent = Color(0xFF111318)

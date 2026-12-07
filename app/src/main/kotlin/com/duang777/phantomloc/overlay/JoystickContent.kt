@@ -1,6 +1,5 @@
 package com.duang777.phantomloc.overlay
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
@@ -9,72 +8,77 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.duang777.phantomloc.PhantomApp
 import com.duang777.phantomloc.sim.JoystickInput
 import com.duang777.phantomloc.sim.SimController
 import com.duang777.phantomloc.sim.SimMode
 import com.duang777.phantomloc.sim.SimState
 import com.duang777.phantomloc.sim.SpeedMode
-import com.duang777.phantomloc.ui.theme.Mint
-import com.duang777.phantomloc.ui.theme.Brand
-import com.duang777.phantomloc.ui.theme.BrandSoft
+import com.duang777.phantomloc.ui.components.ConnectedChoice
+import com.duang777.phantomloc.ui.components.DdPin
+import com.duang777.phantomloc.ui.theme.NumberStyles
+import com.duang777.phantomloc.ui.theme.OnAccent
+import com.duang777.phantomloc.ui.theme.StopDark
+import com.duang777.phantomloc.ui.theme.Volt
+import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-private val GlassBase = Color(0xF2161830)
-private val GlassStroke = Color(0x33FFFFFF)
+/**
+ * 悬浮摇杆是浮在别的 App 上面的，背景不可知，所以不跟主题翻转：始终是 Ink（#111318）92% 不透明，
+ * 白字，Volt 做强调。
+ */
+private val PanelInk = Color(0xEB111318)
+private val BubbleInk = Color(0xFF111318)
+private val OnPanel = Color(0xFFF2F3EE)
 
 @Composable
 internal fun JoystickContent(onStop: () -> Unit) {
@@ -82,17 +86,17 @@ internal fun JoystickContent(onStop: () -> Unit) {
         onDispose { SimController.setJoystick(JoystickInput.NONE) }
     }
     if (JoystickOverlay.expanded) {
-        ExpandedPanel(onCollapse = { JoystickOverlay.expanded = false }, onStop = onStop)
+        ExpandedPanel(onCollapse = { JoystickOverlay.setExpanded(false) }, onStop = onStop)
     } else {
-        Bubble(onExpand = { JoystickOverlay.expanded = true })
+        Bubble(onExpand = { JoystickOverlay.setExpanded(true) })
     }
 }
 
-/** 按触点的屏幕坐标拖动整个悬浮窗。点按（位移很小）回调 [onTap]。 */
+/** 按触点的屏幕坐标拖动整个悬浮窗。点按（位移很小）回调 [onTap]，抬手回调 [onDragEnd]。 */
 @Composable
-private fun Modifier.dragOverlay(onTap: (() -> Unit)? = null): Modifier {
+private fun Modifier.dragOverlay(onTap: (() -> Unit)? = null, onDragEnd: (() -> Unit)? = null): Modifier {
     val slop = with(LocalDensity.current) { 8.dp.toPx() }
-    return pointerInput(onTap) {
+    return pointerInput(onTap, onDragEnd) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val start = JoystickOverlay.pointerOnScreen()
@@ -105,25 +109,25 @@ private fun Modifier.dragOverlay(onTap: (() -> Unit)? = null): Modifier {
                 last = now
                 change.consume()
             }
-            if (!moved) onTap?.invoke()
+            if (!moved) onTap?.invoke() else onDragEnd?.invoke()
         }
     }
 }
 
+/** 收起态：52dp 的 Ink 圆形小球，中心白色 ic_dd_pin，运行时外沿一圈细 Volt 环。 */
 @Composable
 private fun Bubble(onExpand: () -> Unit) {
     val state by SimController.state.collectAsState()
-    val accent = if (state is SimState.Running) Mint else BrandSoft
+    val ring = if (state is SimState.Running) Volt else OnPanel.copy(alpha = 0.3f)
     Box(
         Modifier
-            .size(56.dp)
-            .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Brand, Color(0xFF7C6CFF))))
-            .border(2.dp, accent.copy(alpha = 0.9f), CircleShape)
-            .dragOverlay(onTap = onExpand),
+            .size(52.dp)
+            .background(BubbleInk, CircleShape)
+            .border(2.dp, ring, CircleShape)
+            .dragOverlay(onTap = onExpand, onDragEnd = JoystickOverlay::snapToEdge),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Gamepad, contentDescription = "展开摇杆", tint = Color.White, modifier = Modifier.size(26.dp))
+        DdPin(height = 26.dp, tint = Color.White)
     }
 }
 
@@ -138,11 +142,9 @@ private fun ExpandedPanel(onCollapse: () -> Unit, onStop: () -> Unit) {
 
     Column(
         Modifier
-            .width(212.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(GlassBase)
-            .border(1.dp, GlassStroke, RoundedCornerShape(28.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .width(240.dp)
+            .background(PanelInk, RoundedCornerShape(32.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // 抓手：整行都能拖动窗口。
@@ -150,21 +152,16 @@ private fun ExpandedPanel(onCollapse: () -> Unit, onStop: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .dragOverlay()
-                .padding(bottom = 6.dp),
+                .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(8.dp).background(if (running != null) Mint else Color(0x66FFFFFF), CircleShape))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                if (routeMode) "路线中" else "摇杆",
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Box(Modifier.size(8.dp).background(if (running != null) Volt else OnPanel.copy(alpha = 0.4f), CircleShape))
+            Spacer(Modifier.width(8.dp))
+            Text(if (routeMode) "路线中" else "摇杆", color = OnPanel, style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
             Spacer(Modifier.weight(1f))
-            RoundIconButton(Icons.Rounded.Remove, "收起", onCollapse)
+            PanelIconButton(Icons.Rounded.Remove, "收起", onCollapse, tint = OnPanel)
             Spacer(Modifier.width(6.dp))
-            RoundIconButton(Icons.Rounded.Stop, "停止", onStop, tint = Color(0xFFFF8A8F))
+            PanelIconButton(Icons.Rounded.Stop, "停止", onStop, tint = StopDark)
         }
 
         JoystickPad(enabled = running != null && !routeMode)
@@ -172,59 +169,41 @@ private fun ExpandedPanel(onCollapse: () -> Unit, onStop: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = if (routeMode) "路线模拟中，摇杆暂停" else speedText,
-            color = Color(0xCCFFFFFF),
-            fontSize = 12.sp,
+            color = OnPanel.copy(alpha = 0.8f),
+            style = if (routeMode) androidx.compose.material3.MaterialTheme.typography.bodySmall else NumberStyles.Value,
         )
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (mode in SpeedMode.entries) {
-                SpeedChip(
-                    label = mode.label,
-                    selected = mode == speedMode,
-                    enabled = !routeMode,
-                    onClick = { SimController.setSpeedMode(mode, settings.speedOf(mode)) },
-                )
-            }
-        }
+        ConnectedChoice(
+            options = SpeedMode.entries.map { it to it.label },
+            selected = speedMode,
+            onSelect = { SimController.setSpeedMode(it, settings.speedOf(it)) },
+            enabled = !routeMode,
+            colors = ToggleButtonDefaults.colors(
+                containerColor = OnPanel.copy(alpha = 0.12f),
+                contentColor = OnPanel,
+                checkedContainerColor = Volt,
+                checkedContentColor = OnAccent,
+                disabledContainerColor = OnPanel.copy(alpha = 0.06f),
+                disabledContentColor = OnPanel.copy(alpha = 0.4f),
+            ),
+        )
         Spacer(Modifier.height(4.dp))
     }
 }
 
 @Composable
-private fun RoundIconButton(
+private fun PanelIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     onClick: () -> Unit,
-    tint: Color = Color.White,
+    tint: Color,
 ) {
-    val source = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .background(Color(0x26FFFFFF))
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(36.dp),
+        colors = IconButtonDefaults.iconButtonColors(containerColor = OnPanel.copy(alpha = 0.14f), contentColor = tint),
     ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
-    }
-}
-
-@Composable
-private fun SpeedChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) Brand else Color(0x26FFFFFF), label = "chipBg")
-    val scale by animateFloatAsState(if (selected) 1f else 0.96f, label = "chipScale")
-    Box(
-        Modifier
-            .scale(scale)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+        Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -234,7 +213,7 @@ private fun JoystickPad(enabled: Boolean) {
     var knob by remember { mutableStateOf(Offset.Zero) }
     var dragging by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    val knobRadius = with(density) { 26.dp.toPx() }
+    val knobRadius = with(density) { 28.dp.toPx() }
     val shown by animateOffsetAsState(
         targetValue = knob,
         animationSpec = if (dragging) snap() else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
@@ -244,7 +223,7 @@ private fun JoystickPad(enabled: Boolean) {
 
     Box(
         Modifier
-            .size(148.dp)
+            .size(176.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .onSizeChanged { size = it }
             .pointerInput(enabled) {
@@ -275,38 +254,37 @@ private fun JoystickPad(enabled: Boolean) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        // 底盘：半透明径向渐变 + 内外两圈描边，看起来像磨砂玻璃。
-        Canvas(Modifier.size(148.dp)) {
+        // 底盘：一圈外沿、细刻度环、内圈，推动时透出一层 Volt。
+        Canvas(Modifier.size(176.dp)) {
             val r = this.size.minDimension / 2f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x40FFFFFF), Color(0x14FFFFFF), Color(0x26FFFFFF)),
-                    center = center,
-                    radius = r,
-                ),
-                radius = r,
-            )
-            drawCircle(color = Color(0x40FFFFFF), radius = r - 1.dp.toPx(), style = Stroke(width = 1.5.dp.toPx()))
-            drawCircle(color = Color(0x1AFFFFFF), radius = r * 0.55f, style = Stroke(width = 1.dp.toPx()))
-            if (glow > 0f) {
-                drawCircle(color = Mint.copy(alpha = 0.18f * glow), radius = r)
+            drawCircle(color = OnPanel.copy(alpha = 0.07f), radius = r)
+            if (glow > 0f) drawCircle(color = Volt.copy(alpha = 0.16f * glow), radius = r)
+            drawCircle(color = OnPanel.copy(alpha = 0.35f), radius = r - 1.dp.toPx(), style = Stroke(width = 1.5.dp.toPx()))
+            drawCircle(color = OnPanel.copy(alpha = 0.12f), radius = r * 0.5f, style = Stroke(width = 1.dp.toPx()))
+            val ticks = 24
+            for (i in 0 until ticks) {
+                val a = 2 * PI * i / ticks
+                val major = i % 6 == 0
+                val outer = r - 8.dp.toPx()
+                val inner = outer - if (major) 8.dp.toPx() else 4.dp.toPx()
+                drawLine(
+                    color = OnPanel.copy(alpha = if (major) 0.7f else 0.3f),
+                    start = Offset(center.x + (outer * sin(a)).toFloat(), center.y - (outer * cos(a)).toFloat()),
+                    end = Offset(center.x + (inner * sin(a)).toFloat(), center.y - (inner * cos(a)).toFloat()),
+                    strokeWidth = if (major) 2.dp.toPx() else 1.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
             }
-            val tick = 5.dp.toPx()
-            val inset = 9.dp.toPx()
-            val c = Color(0x66FFFFFF)
-            drawLine(c, Offset(center.x, inset), Offset(center.x, inset + tick), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-            drawLine(c, Offset(center.x, this.size.height - inset), Offset(center.x, this.size.height - inset - tick), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-            drawLine(c, Offset(inset, center.y), Offset(inset + tick, center.y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-            drawLine(c, Offset(this.size.width - inset, center.y), Offset(this.size.width - inset - tick, center.y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
         }
         Box(
             Modifier
                 .offset { IntOffset(shown.x.roundToInt(), shown.y.roundToInt()) }
-                .size(52.dp)
-                .shadow(8.dp, CircleShape)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF8B8BFF), Brand)))
-                .border(1.5.dp, Color(0x66FFFFFF), CircleShape),
-        )
+                .size(56.dp)
+                .shadow(6.dp, CircleShape)
+                .background(Volt, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            DdPin(height = 28.dp, tint = OnAccent)
+        }
     }
 }

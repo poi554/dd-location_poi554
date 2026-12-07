@@ -2,99 +2,104 @@ package com.duang777.phantomloc.map
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Typeface
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
 import com.amap.api.maps.model.BitmapDescriptor
 import com.amap.api.maps.model.BitmapDescriptorFactory
+import com.duang777.phantomloc.R
 
-/** 地图标记的位图。全部用 Canvas 现画，不依赖图片资源，深浅色都清晰。 */
-internal class MarkerIcons(context: Context) {
+/**
+ * 地图标记的位图。颜色跟着主题翻转：浅色里 Ink 是近黑，深色（夜间地图）里 Ink 是近白，
+ * 白边则反过来取纸面色。Volt 只出现在「正在模拟」的标记上。
+ */
+internal class MarkerIcons(private val context: Context, dark: Boolean) {
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Float) = v * density
 
-    private val brand = 0xFF5B5BF7.toInt()
-    private val mint = 0xFF16C79A.toInt()
+    private val ink = if (dark) 0xFFF2F3EE.toInt() else 0xFF111318.toInt()
+    private val paper = if (dark) 0xFF15171C.toInt() else 0xFFFFFFFF.toInt()
+    private val volt = 0xFFD7FF3F.toInt()
 
-    /** 选中点的水滴形图钉，锚点在底部尖端。 */
+    val inkColor: Int get() = ink
+    /** 路线线下面的衬边，取纸面色。 */
+    val casing: Int get() = paper
+    /** 已走部分的管子，固定深色，Volt 压在上面才看得清。 */
+    val tubeColor: Int get() = 0xFF111318.toInt()
+    val voltColor: Int get() = volt
+
+    private fun paint(color: Int, block: Paint.() -> Unit = {}) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; block() }
+
+    /** 选中点：Ink 的 ic_dd_pin，36dp 高，下方有一层软阴影。锚点在针尖。 */
     val pin: BitmapDescriptor by lazy {
-        val w = dp(40f).toInt()
-        val h = dp(54f).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val h = dp(36f)
+        val w = h * 20f / 26f
+        val pad = dp(6f)
+        val drawable = DrawableCompat.wrap(ContextCompat.getDrawable(context, R.drawable.ic_dd_pin)!!.mutate())
+        DrawableCompat.setTint(drawable, ink)
+        val mask = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, mask.width, mask.height)
+        drawable.draw(Canvas(mask))
+
+        val bmp = Bitmap.createBitmap((w + pad * 2).toInt(), (h + pad * 2).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val cx = w / 2f
-        val r = dp(14f)
-        val cy = dp(19f)
-        val body = Path().apply {
-            addCircle(cx, cy, r, Path.Direction.CW)
-            moveTo(cx - r * 0.82f, cy + r * 0.58f)
-            quadTo(cx - r * 0.2f, cy + r * 1.3f, cx, h - dp(4f))
-            quadTo(cx + r * 0.2f, cy + r * 1.3f, cx + r * 0.82f, cy + r * 0.58f)
-            close()
-        }
-        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x00000000
-            setShadowLayer(dp(4f), 0f, dp(2f), 0x55000000)
-        }
-        c.drawPath(body, shadow)
-        c.drawPath(body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = brand })
-        c.drawCircle(cx, cy, r * 0.42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        val offset = IntArray(2)
+        val blurred = mask.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(dp(3f), BlurMaskFilter.Blur.NORMAL) }, offset)
+        c.drawBitmap(blurred, pad + offset[0], pad + offset[1] + dp(1.5f), paint(0x59000000.toInt()))
+        c.drawBitmap(mask, pad, pad, null)
         BitmapDescriptorFactory.fromBitmap(bmp)
     }
+
+    /** 与 [pin] 的位图高度配套的锚点 y：针尖在位图底边往上 pad 的位置。 */
+    val pinAnchorY: Float get() = (dp(36f) + dp(6f)) / (dp(36f) + dp(12f))
 
     private val waypointCache = HashMap<String, BitmapDescriptor>()
 
-    /** 路线上的编号圆点。起点薄荷色，终点靛紫实心，中间白底靛紫描边。 */
+    /** 路线节点：Ink 圆加白边和白色序号，起点写「起」，终点写「终」。 */
     fun waypoint(number: Int, kind: WaypointKind): BitmapDescriptor = waypointCache.getOrPut("$kind-$number") {
-        val size = dp(30f).toInt()
+        val size = dp(32f).toInt()
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val cx = size / 2f
-        val r = dp(11f)
-        val fill = when (kind) {
-            WaypointKind.START -> mint
-            WaypointKind.END -> brand
-            WaypointKind.MID -> 0xFFFFFFFF.toInt()
+        val r = dp(13f)
+        c.drawCircle(cx, cx + dp(1f), r, paint(0x44000000) { maskFilter = BlurMaskFilter(dp(2f), BlurMaskFilter.Blur.NORMAL) })
+        c.drawCircle(cx, cx, r, paint(paper))
+        c.drawCircle(cx, cx, r - dp(2f), paint(ink))
+        val label = when (kind) {
+            WaypointKind.START -> "起"
+            WaypointKind.END -> "终"
+            WaypointKind.MID -> number.toString()
         }
-        val textColor = if (kind == WaypointKind.MID) brand else 0xFFFFFFFF.toInt()
-        c.drawCircle(cx, cx + dp(1f), r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000; maskFilter = android.graphics.BlurMaskFilter(dp(2f), android.graphics.BlurMaskFilter.Blur.NORMAL) })
-        c.drawCircle(cx, cx, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
-        c.drawCircle(cx, cx, r - dp(1f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (kind == WaypointKind.MID) brand else 0xFFFFFFFF.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = dp(2f)
-        })
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = textColor
-            textSize = dp(if (number > 99) 8f else 11f)
+        val text = paint(paper) {
+            textSize = dp(if (kind == WaypointKind.MID && number > 99) 8f else 11f)
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
-        c.drawText(number.toString(), cx, cx - (text.descent() + text.ascent()) / 2f, text)
+        c.drawText(label, cx, cx - (text.descent() + text.ascent()) / 2f, text)
         BitmapDescriptorFactory.fromBitmap(bmp)
     }
 
-    /** 模拟位置：薄荷圆点 + 向外扩散的光环，逐帧播放。 */
+    /** 模拟位置：22dp 的 Ink 圆带 2dp 边，中心 Volt 点，外面一圈 Volt 光圈向外脉冲扩散。 */
     val pulseFrames: ArrayList<BitmapDescriptor> by lazy {
-        val size = dp(96f).toInt()
+        val size = dp(104f).toInt()
         val frames = ArrayList<BitmapDescriptor>()
-        val count = 18
+        val count = 20
         for (i in 0 until count) {
             val t = i / count.toFloat()
             val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             val cx = size / 2f
-            val ringR = dp(9f) + (dp(46f) - dp(9f)) * t
-            val alpha = ((1f - t) * 110).toInt().coerceIn(0, 255)
-            c.drawCircle(cx, cx, ringR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (alpha shl 24) or (mint and 0x00FFFFFF) })
-            c.drawCircle(cx, cx, dp(15f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x3316C79A })
-            c.drawCircle(cx, cx, dp(9.5f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x00000000
-                setShadowLayer(dp(3f), 0f, dp(1f), 0x55000000)
-            })
-            c.drawCircle(cx, cx, dp(9.5f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-            c.drawCircle(cx, cx, dp(6.5f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mint })
+            val ringR = dp(11f) + (dp(50f) - dp(11f)) * t
+            val a = ((1f - t) * 255).toInt().coerceIn(0, 255)
+            c.drawCircle(cx, cx, ringR, paint((a * 3 / 10 shl 24) or (volt and 0x00FFFFFF)))
+            c.drawCircle(cx, cx, ringR, paint((a shl 24) or (volt and 0x00FFFFFF)) { style = Paint.Style.STROKE; strokeWidth = dp(3f) })
+            c.drawCircle(cx, cx + dp(1f), dp(11f), paint(0x44000000) { maskFilter = BlurMaskFilter(dp(3f), BlurMaskFilter.Blur.NORMAL) })
+            c.drawCircle(cx, cx, dp(11f), paint(paper))
+            c.drawCircle(cx, cx, dp(9f), paint(ink))
+            c.drawCircle(cx, cx, dp(4.5f), paint(volt))
             frames += BitmapDescriptorFactory.fromBitmap(bmp)
         }
         frames

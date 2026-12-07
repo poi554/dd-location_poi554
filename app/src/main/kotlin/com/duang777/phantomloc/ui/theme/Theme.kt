@@ -3,7 +3,10 @@ package com.duang777.phantomloc.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -14,127 +17,174 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.duang777.phantomloc.R
 
-/** Material 3 没有的几个语义色：运行态薄荷、警示琥珀、浮层表面。 */
+/** Material 3 没有的语义色：Volt（模拟中）、Stop、描边，以及随主题翻转的 Ink / Paper。 */
 @Immutable
 data class PhantomColors(
-    val running: Color,
-    val onRunning: Color,
-    val runningContainer: Color,
-    val onRunningContainer: Color,
-    val warning: Color,
-    val warningContainer: Color,
-    val onWarningContainer: Color,
-    val floating: Color,
-    val hairline: Color,
+    val ink: Color,
+    val onInk: Color,
+    val volt: Color,
+    val onVolt: Color,
+    val stop: Color,
+    val onStop: Color,
+    val line: Color,
+    val secondaryText: Color,
+    /** 深色舞台块：Volt 要配深底才看得清，所以不随主题翻成浅色。 */
+    val stage: Color,
+    val onStage: Color,
 )
 
 private val LightPhantom = PhantomColors(
-    running = Mint,
-    onRunning = Color(0xFF04372B),
-    runningContainer = Color(0xFFD8F7EE),
-    onRunningContainer = Color(0xFF0A5C47),
-    warning = Amber,
-    warningContainer = Color(0xFFFFF1D6),
-    onWarningContainer = Color(0xFF6B4300),
-    floating = Color(0xFFFFFFFF),
-    hairline = Color(0x14151833),
+    ink = InkLight,
+    onInk = PaperLight,
+    volt = Volt,
+    onVolt = OnAccent,
+    stop = StopLight,
+    onStop = OnAccent,
+    line = Color(0xFFE3E4DE),
+    secondaryText = Color(0xFF5E625B),
+    stage = InkLight,
+    onStage = Color(0xFFF2F3EE),
 )
 
 private val DarkPhantom = PhantomColors(
-    running = Color(0xFF2FDDB1),
-    onRunning = Color(0xFF03281F),
-    runningContainer = Color(0xFF12382F),
-    onRunningContainer = Color(0xFF9CF0D8),
-    warning = Color(0xFFFFC15A),
-    warningContainer = Color(0xFF3B2D12),
-    onWarningContainer = Color(0xFFFFDFA6),
-    floating = Color(0xFF1B1D36),
-    hairline = Color(0x1FFFFFFF),
+    ink = InkDark,
+    onInk = PaperDark,
+    volt = Volt,
+    onVolt = OnAccent,
+    stop = StopDark,
+    onStop = OnAccent,
+    line = Color(0xFF2A2D33),
+    secondaryText = Color(0xFF9A9E96),
+    stage = Color(0xFF2A2D33),
+    onStage = Color(0xFFF2F3EE),
 )
 
 private val LightScheme = lightColorScheme(
-    primary = Brand,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE6E6FF),
-    onPrimaryContainer = Color(0xFF16167A),
-    secondary = Mint,
-    onSecondary = Color(0xFF04372B),
-    secondaryContainer = Color(0xFFD8F7EE),
-    onSecondaryContainer = Color(0xFF0A5C47),
-    tertiary = Amber,
-    onTertiary = Color(0xFF3B2600),
-    background = Color(0xFFF4F5FB),
-    onBackground = Color(0xFF15172B),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF15172B),
-    surfaceVariant = Color(0xFFEEF0F9),
-    onSurfaceVariant = Color(0xFF5A5F7A),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8F9FD),
-    surfaceContainer = Color(0xFFF1F2FA),
-    surfaceContainerHigh = Color(0xFFEBEDF8),
-    surfaceContainerHighest = Color(0xFFE4E6F4),
-    outline = Color(0xFF9CA1BA),
-    outlineVariant = Color(0xFFDDE0EE),
-    error = Danger,
-    onError = Color.White,
-    errorContainer = Color(0xFFFFE3E4),
-    onErrorContainer = Color(0xFF7A1418),
+    primary = InkLight,
+    onPrimary = PaperLight,
+    primaryContainer = Color(0xFFE8E9E3),
+    onPrimaryContainer = InkLight,
+    secondary = InkLight,
+    onSecondary = PaperLight,
+    secondaryContainer = Color(0xFFE8E9E3),
+    onSecondaryContainer = InkLight,
+    tertiary = Volt,
+    onTertiary = OnAccent,
+    tertiaryContainer = Volt,
+    onTertiaryContainer = OnAccent,
+    background = Color(0xFFF5F5F2),
+    onBackground = InkLight,
+    surface = PaperLight,
+    onSurface = InkLight,
+    surfaceVariant = Color(0xFFEFF0EB),
+    onSurfaceVariant = Color(0xFF5E625B),
+    surfaceTint = Color.Transparent,
+    inverseSurface = InkLight,
+    inverseOnSurface = Color(0xFFF2F3EE),
+    inversePrimary = Volt,
+    surfaceContainerLowest = PaperLight,
+    surfaceContainerLow = Color(0xFFF8F8F5),
+    surfaceContainer = Color(0xFFEFF0EB),
+    surfaceContainerHigh = Color(0xFFE8E9E3),
+    surfaceContainerHighest = Color(0xFFE1E2DC),
+    outline = Color(0xFF8A8E86),
+    outlineVariant = Color(0xFFE3E4DE),
+    error = StopLight,
+    onError = OnAccent,
+    errorContainer = Color(0xFFFFE3DC),
+    onErrorContainer = Color(0xFF5C1B0C),
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFF8C8CFF),
-    onPrimary = Color(0xFF0C0C3D),
-    primaryContainer = Color(0xFF2B2B8F),
-    onPrimaryContainer = Color(0xFFE0E0FF),
-    secondary = Color(0xFF2FDDB1),
-    onSecondary = Color(0xFF03281F),
-    secondaryContainer = Color(0xFF12382F),
-    onSecondaryContainer = Color(0xFF9CF0D8),
-    tertiary = Color(0xFFFFC15A),
-    onTertiary = Color(0xFF3B2600),
-    background = Color(0xFF0E0F1F),
-    onBackground = Color(0xFFE9EAF7),
-    surface = Color(0xFF16182C),
-    onSurface = Color(0xFFE9EAF7),
-    surfaceVariant = Color(0xFF23263F),
-    onSurfaceVariant = Color(0xFFA9AEC9),
-    surfaceContainerLowest = Color(0xFF0B0C19),
-    surfaceContainerLow = Color(0xFF14162A),
-    surfaceContainer = Color(0xFF1B1D36),
-    surfaceContainerHigh = Color(0xFF23263F),
-    surfaceContainerHighest = Color(0xFF2C3050),
-    outline = Color(0xFF6E7391),
-    outlineVariant = Color(0xFF2E3250),
-    error = Color(0xFFFF7A7F),
-    onError = Color(0xFF3F0306),
-    errorContainer = Color(0xFF4A1519),
-    onErrorContainer = Color(0xFFFFD9DA),
+    primary = InkDark,
+    onPrimary = PaperDark,
+    primaryContainer = Color(0xFF23262D),
+    onPrimaryContainer = InkDark,
+    secondary = InkDark,
+    onSecondary = PaperDark,
+    secondaryContainer = Color(0xFF23262D),
+    onSecondaryContainer = InkDark,
+    tertiary = Volt,
+    onTertiary = OnAccent,
+    tertiaryContainer = Volt,
+    onTertiaryContainer = OnAccent,
+    background = Color(0xFF0B0C0F),
+    onBackground = InkDark,
+    surface = PaperDark,
+    onSurface = InkDark,
+    surfaceVariant = Color(0xFF1C1F25),
+    onSurfaceVariant = Color(0xFF9A9E96),
+    surfaceTint = Color.Transparent,
+    inverseSurface = InkDark,
+    inverseOnSurface = OnAccent,
+    inversePrimary = OnAccent,
+    surfaceContainerLowest = Color(0xFF0B0C0F),
+    surfaceContainerLow = Color(0xFF181A20),
+    surfaceContainer = Color(0xFF1C1F25),
+    surfaceContainerHigh = Color(0xFF23262D),
+    surfaceContainerHighest = Color(0xFF2A2D33),
+    outline = Color(0xFF6B6F68),
+    outlineVariant = Color(0xFF2A2D33),
+    error = StopDark,
+    onError = OnAccent,
+    errorContainer = Color(0xFF3A1D15),
+    onErrorContainer = Color(0xFFFFD9CF),
 )
 
+/** 外层大卡片 32dp，内部分组 20dp，按钮全圆角（由各组件自己取 CircleShape / 全圆角）。 */
 private val PhantomShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp),
     large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
+/** 数字和拉丁字母用 Space Grotesk（OFL，可变字重，打包在 res/font），中文回落到系统字体。 */
+val SpaceGrotesk = FontFamily(
+    Font(R.font.space_grotesk, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+    Font(R.font.space_grotesk, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+    Font(R.font.space_grotesk, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+    Font(R.font.space_grotesk, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+)
+
+/** 计时 44sp，坐标 20sp，都开等宽数字。 */
+object NumberStyles {
+    val Timer = TextStyle(
+        fontFamily = SpaceGrotesk, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Medium,
+        letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum",
+    )
+    val Coordinate = TextStyle(
+        fontFamily = SpaceGrotesk, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum",
+    )
+    val Value = TextStyle(
+        fontFamily = SpaceGrotesk, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum",
+    )
+    val Small = TextStyle(
+        fontFamily = SpaceGrotesk, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum",
+    )
+}
+
+/** 字号阶梯：标题 22sp/SemiBold，正文 15sp，辅助 13sp。 */
 private val PhantomTypography = Typography(
-    headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
-    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-    titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
+    headlineMedium = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
+    titleSmall = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+    bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
     labelLarge = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
     labelMedium = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
 )
 
 val LocalPhantomColors = staticCompositionLocalOf { LightPhantom }
@@ -142,11 +192,18 @@ val LocalPhantomColors = staticCompositionLocalOf { LightPhantom }
 val MaterialTheme.phantom: PhantomColors
     @Composable get() = LocalPhantomColors.current
 
-/** 自定义配色，不用动态取色，保证品牌色在所有机型（包括没有 Monet 的华为）上一致。 */
+/** 自定义配色，不用动态取色，保证在没有 Monet 的华为上也一致。动效用 expressive 弹簧。 */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PhantomTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val scheme: ColorScheme = if (darkTheme) DarkScheme else LightScheme
     CompositionLocalProvider(LocalPhantomColors provides if (darkTheme) DarkPhantom else LightPhantom) {
-        MaterialTheme(colorScheme = scheme, shapes = PhantomShapes, typography = PhantomTypography, content = content)
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = PhantomShapes,
+            typography = PhantomTypography,
+            content = content,
+        )
     }
 }

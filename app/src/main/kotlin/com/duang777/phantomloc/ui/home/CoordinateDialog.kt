@@ -26,8 +26,9 @@ import androidx.compose.ui.unit.dp
 import com.duang777.phantomloc.geo.CoordSystem
 import com.duang777.phantomloc.geo.Wgs84
 import com.duang777.phantomloc.geo.parseCoordinate
-import com.duang777.phantomloc.ui.components.SegmentedTabs
-import com.duang777.phantomloc.ui.components.TonalPill
+import com.duang777.phantomloc.ui.components.ConnectedChoice
+import com.duang777.phantomloc.ui.components.TonalButton
+import com.duang777.phantomloc.ui.theme.NumberStyles
 
 @Composable
 fun CoordinateDialog(onDismiss: () -> Unit, onConfirm: (Wgs84) -> Unit) {
@@ -49,7 +50,7 @@ fun CoordinateDialog(onDismiss: () -> Unit, onConfirm: (Wgs84) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(14.dp))
-                SegmentedTabs(
+                ConnectedChoice(
                     options = CoordSystem.entries.map { it to it.label },
                     selected = system,
                     onSelect = { system = it; error = false },
@@ -63,11 +64,12 @@ fun CoordinateDialog(onDismiss: () -> Unit, onConfirm: (Wgs84) -> Unit) {
                     placeholder = { Text("39.9087,116.3975") },
                     supportingText = { if (error) Text("格式不对，或超出范围") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    shape = MaterialTheme.shapes.large,
+                    textStyle = NumberStyles.Coordinate,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(4.dp))
-                TonalPill("粘贴剪贴板", onClick = { text = readClipboard(context); error = false }, icon = Icons.Rounded.ContentPaste)
+                TonalButton("粘贴剪贴板", onClick = { text = readClipboard(context); error = false }, icon = Icons.Rounded.ContentPaste)
             }
         },
         confirmButton = {

@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -62,6 +63,7 @@ fun AmapView(
     initialCenter: Wgs84,
     picked: Wgs84?,
     route: List<Wgs84>,
+    traveled: () -> List<Wgs84>,
     simulated: () -> Wgs84?,
     camera: CameraCommand?,
     logoBottomMarginPx: Int,
@@ -70,7 +72,7 @@ fun AmapView(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val dark = isSystemInDarkTheme()
-    val icons = remember { MarkerIcons(context) }
+    val icons = remember(dark) { MarkerIcons(context, dark) }
 
     val mapView = remember {
         val start = initialCenter.toLatLng()
@@ -149,24 +151,26 @@ fun AmapView(
         }
     }
 
-    DisposableEffect(aMap, picked) {
+    DisposableEffect(aMap, picked, icons) {
         var marker: Marker? = null
         if (picked != null) {
             marker = aMap.addMarker(
-                MarkerOptions().position(picked.toLatLng()).icon(icons.pin).anchor(0.5f, 0.96f).zIndex(2f).infoWindowEnable(false),
+                MarkerOptions().position(picked.toLatLng()).icon(icons.pin).anchor(0.5f, icons.pinAnchorY).zIndex(2f).infoWindowEnable(false),
             )
         }
         onDispose { marker?.remove() }
     }
 
-    DisposableEffect(aMap, route) {
-        var line: Polyline? = null
+    val density = context.resources.displayMetrics.density
+    DisposableEffect(aMap, route, icons) {
+        val lines = mutableListOf<Polyline>()
         val markers = mutableListOf<Marker>()
         if (route.isNotEmpty()) {
             if (route.size >= 2) {
-                line = aMap.addPolyline(
-                    PolylineOptions().addAll(route.map { it.toLatLng() }).width(11f).color(0xFF5B5BF7.toInt()).zIndex(1f),
-                )
+                val points = route.map { it.toLatLng() }
+                // 细白边垫在 Ink 线下面，压在深色底图上也看得清。
+                lines += aMap.addPolyline(PolylineOptions().addAll(points).width(9f * density).color(icons.casing).zIndex(1f))
+                lines += aMap.addPolyline(PolylineOptions().addAll(points).width(6f * density).color(icons.inkColor).zIndex(1.1f))
             }
             route.forEachIndexed { i, p ->
                 val kind = when {
@@ -180,14 +184,42 @@ fun AmapView(
             }
         }
         onDispose {
-            line?.remove()
+            lines.forEach { it.remove() }
             markers.forEach { it.remove() }
         }
     }
 
+    // 运行时已走过的部分：Ink 管子里一条 Volt。
+    val currentTraveled by rememberUpdatedState(traveled)
+    var traveledLines by remember { mutableStateOf<Pair<Polyline, Polyline>?>(null) }
+    LaunchedEffect(aMap, icons) {
+        traveledLines?.let { it.first.remove(); it.second.remove() }
+        traveledLines = null
+        snapshotFlow { currentTraveled() }.distinctUntilChanged().collect { points ->
+            val lines = traveledLines
+            if (points.size < 2) {
+                lines?.let { it.first.remove(); it.second.remove() }
+                traveledLines = null
+            } else {
+                val latLngs = points.map { it.toLatLng() }
+                if (lines == null) {
+                    val tube = aMap.addPolyline(PolylineOptions().addAll(latLngs).width(9f * density).color(icons.tubeColor).zIndex(1.15f))
+                    val stripe = aMap.addPolyline(PolylineOptions().addAll(latLngs).width(5f * density).color(icons.voltColor).zIndex(1.2f))
+                    traveledLines = tube to stripe
+                } else {
+                    lines.first.points = latLngs
+                    lines.second.points = latLngs
+                }
+            }
+        }
+    }
+    DisposableEffect(aMap) { onDispose { traveledLines?.let { it.first.remove(); it.second.remove() }; traveledLines = null } }
+
     var simulatedMarker by remember { mutableStateOf<Marker?>(null) }
     val currentSimulated by rememberUpdatedState(simulated)
-    LaunchedEffect(aMap) {
+    LaunchedEffect(aMap, icons) {
+        simulatedMarker?.remove()
+        simulatedMarker = null
         snapshotFlow { currentSimulated() }.collect { position ->
             val current = simulatedMarker
             when {

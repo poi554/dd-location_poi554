@@ -193,7 +193,7 @@ class MockLocationService : Service() {
         private const val MAX_DT_SEC = 1.0
         private const val MIN_INTERVAL_MS = 50L
         private const val MAX_INTERVAL_MS = 2_000L
-        private const val BRAND_COLOR = 0xFF5B5BF7.toInt()
+        private const val BRAND_COLOR = 0xFF111318.toInt()
 
         fun start(context: Context) {
             androidx.core.content.ContextCompat.startForegroundService(context, Intent(context, MockLocationService::class.java))
