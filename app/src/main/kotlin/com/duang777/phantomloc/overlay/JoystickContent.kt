@@ -145,6 +145,8 @@ private fun ExpandedPanel(onCollapse: () -> Unit, onStop: () -> Unit) {
         Modifier
             .width(240.dp)
             .background(PanelInk, RoundedCornerShape(32.dp))
+            // 深色界面或深色游戏画面上，纯黑面板会和背景糊成一片；细描边把轮廓勾出来。
+            .border(1.dp, OnPanel.copy(alpha = 0.16f), RoundedCornerShape(32.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
