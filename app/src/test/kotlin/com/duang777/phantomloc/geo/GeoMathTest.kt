@@ -95,4 +95,13 @@ class GeoMathTest {
         assertEquals(50.0, origin.distanceTo(path.pointAt(50.0).position), 0.05)
         assertEquals(0.0, b.distanceTo(path.pointAt(100.0).position), 1e-6)
     }
+
+    @Test
+    fun `jitter stays within the radius and actually moves the point`() {
+        val random = kotlin.random.Random(42)
+        val offsets = List(500) { origin.distanceTo(origin.jittered(random, 0.5)) }
+        assertTrue(offsets.all { it <= 0.5 + 1e-6 })
+        assertTrue(offsets.max() > 0.4)
+        assertTrue(offsets.average() > 0.2)
+    }
 }
