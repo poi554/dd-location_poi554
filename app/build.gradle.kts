@@ -32,21 +32,25 @@ android {
     }
 
     // 高德 Key 绑定签名 SHA1，所以 debug 和 release 必须用同一个 keystore。
-    signingConfigs {
-        create("phantomloc") {
-            storeFile = rootProject.file("keystore/phantomloc.jks")
+    // keystore 不进仓库；本机没有这个文件时（比如别人克隆后），两个构建都退回 Android 自带的 debug 签名。
+    val keystore = rootProject.file("keystore/phantomloc.jks")
+    val phantomSigning = if (keystore.exists()) {
+        signingConfigs.create("phantomloc") {
+            storeFile = keystore
             storePassword = "phantomloc"
             keyAlias = "phantomloc"
             keyPassword = "phantomloc"
         }
+    } else {
+        signingConfigs.getByName("debug")
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("phantomloc")
+            signingConfig = phantomSigning
         }
         release {
-            signingConfig = signingConfigs.getByName("phantomloc")
+            signingConfig = phantomSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

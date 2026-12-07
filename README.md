@@ -33,7 +33,7 @@
 ./gradlew assembleDebug testDebugUnitTest
 ```
 
-APK 输出在 `app/build/outputs/apk/debug/app-debug.apk`。发布包用 `./gradlew assembleRelease`，输出在 `app/build/outputs/apk/release/`。两者都用仓库里的 `keystore/phantomloc.jks` 签名（别名、库密码、密钥密码都是 `phantomloc`），所以可以直接安装，签名也固定。
+APK 输出在 `app/build/outputs/apk/debug/app-debug.apk`。发布包用 `./gradlew assembleRelease`，输出在 `app/build/outputs/apk/release/`。两者都用 `keystore/phantomloc.jks` 签名。这个文件不在仓库里；没有它时两个构建都改用 Android 自带的 debug 签名，照样能装，但签名不同，需要按下面的步骤用你自己的 SHA1 申请高德 Key。
 
 发布包约 36 MB（开了 R8 压缩，原生库压缩打包），调试包约 55 MB。大头是高德地图 SDK 的 `arm64-v8a` 和 `armeabi-v7a` 两套原生库。装到手机上建议用发布包。
 
@@ -43,7 +43,7 @@ APK 输出在 `app/build/outputs/apk/debug/app-debug.apk`。发布包用 `./grad
 
 1. 在 [高德开放平台](https://console.amap.com/) 创建应用，添加一个 **Android 平台** 的 Key。
 2. 包名填 `com.duang777.phantomloc`。
-3. SHA1 填 `BE:EF:1D:D9:2D:39:96:3C:17:C0:CC:B2:E2:3B:69:7A:A4:B0:BB:D5`（`keystore/phantomloc.jks` 的指纹，debug 和 release 相同）。
+3. SHA1 填 `BE:EF:1D:D9:2D:39:96:3C:17:C0:CC:B2:E2:3B:69:7A:A4:B0:BB:D5`（作者本机 `keystore/phantomloc.jks` 的指纹）。自己编译的话，用 `./gradlew signingReport` 查你实际签名的 SHA1 填进去。
 4. 在项目根目录的 `local.properties` 里加一行：
 
    ```properties

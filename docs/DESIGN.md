@@ -65,7 +65,7 @@ enum class SpeedMode(val mps: Float, val label: String) { WALK(1.4f, "步行"), 
 
 ## 配置
 
-- 包名 `com.duang777.phantomloc`，debug 和 release 都用 `keystore/phantomloc.jks` 签名（SHA1 固定，高德 Key 依赖它）。
+- 包名 `com.duang777.phantomloc`，debug 和 release 都用 `keystore/phantomloc.jks` 签名（SHA1 固定，高德 Key 依赖它）。keystore 不进仓库，本机没有时退回 Android debug 签名。
 - 高德 Key 写在 `local.properties` 的 `AMAP_KEY=`，通过 manifestPlaceholders 注入。没有 Key 时 App 照常运行，并显示提示条。
 - 合规：创建地图和搜索之前，先调用 `MapsInitializer.updatePrivacyShow/updatePrivacyAgree` 和 `ServiceSettings.updatePrivacyShow/updatePrivacyAgree`，由首次启动同意页触发。
 
