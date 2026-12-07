@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -176,7 +175,7 @@ fun InfoChip(
     val base = if (numeric) com.duang777.phantomloc.ui.theme.NumberStyles.Small else MaterialTheme.typography.labelMedium
     Box(
         modifier
-            .height(32.dp)
+            .heightIn(min = 32.dp)
             .background(container, CircleShape)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
