@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditLocationAlt
-import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Settings
@@ -58,7 +57,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duang777.phantomloc.PhantomApp
 import com.duang777.phantomloc.map.AmapView
-import com.duang777.phantomloc.overlay.JoystickOverlay
 import com.duang777.phantomloc.setup.SetupChecks
 import com.duang777.phantomloc.sim.SimController
 import com.duang777.phantomloc.sim.SimMode
@@ -92,7 +90,6 @@ fun HomeScreen(
     val simState = SimController.state.collectAsState()
     val runKind by remember { SimController.state.map(::kindOf).distinctUntilChanged() }.collectAsState(kindOf(SimController.state.value))
     val failure by SimController.failure.collectAsState()
-    val overlayShowing by JoystickOverlay.showing.collectAsState()
 
     var panelHeightPx by remember { mutableIntStateOf(0) }
     var showCoordinateDialog by remember { mutableStateOf(false) }
@@ -184,17 +181,6 @@ fun HomeScreen(
                 .padding(end = 16.dp, bottom = panelHeight + 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (runKind != RunKind.IDLE) {
-                MapFab(
-                    Icons.Rounded.Gamepad,
-                    "摇杆",
-                    container = if (overlayShowing) MaterialTheme.colorScheme.primary else MaterialTheme.phantom.floating,
-                    tint = if (overlayShowing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    onClick = {
-                        if (JoystickOverlay.canShow(context)) JoystickOverlay.toggle(context) else vm.requestOverlayPermission()
-                    },
-                )
-            }
             if (runKind != RunKind.ROUTE) {
                 MapFab(Icons.Rounded.EditLocationAlt, "输入坐标", onClick = { showCoordinateDialog = true })
             }
