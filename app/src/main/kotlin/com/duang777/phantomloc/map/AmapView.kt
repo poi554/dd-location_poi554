@@ -1,6 +1,9 @@
 package com.duang777.phantomloc.map
 
+import android.graphics.Point
 import android.os.Bundle
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +35,7 @@ import com.duang777.phantomloc.geo.Gcj02
 import com.duang777.phantomloc.geo.Wgs84
 import com.duang777.phantomloc.geo.toGcj02
 import com.duang777.phantomloc.geo.toWgs84
+import kotlin.math.hypot
 
 /** 一次性的相机指令。[nonce] 让「再次居中到同一点」也能触发。 */
 sealed interface CameraCommand {
@@ -40,6 +44,8 @@ sealed interface CameraCommand {
     data class Center(val target: Wgs84, val zoom: Float? = null, override val nonce: Long = System.nanoTime()) : CameraCommand
     data class Fit(val points: List<Wgs84>, override val nonce: Long = System.nanoTime()) : CameraCommand
 }
+
+private const val TAP_TIMEOUT_MS = 300L
 
 private fun Wgs84.toLatLng(): LatLng = toGcj02().let { LatLng(it.lat, it.lng) }
 
@@ -106,12 +112,39 @@ fun AmapView(
         aMap.mapType = if (dark) AMap.MAP_TYPE_NIGHT else AMap.MAP_TYPE_NORMAL
     }
 
+    // 点击自己从原始触摸事件里识别：高德会把点到 POI 的点击吞掉（不走 onMapClick），
+    // 选点就会时灵时不灵。屏幕坐标经投影转成 GCJ-02，再在这里转回 WGS-84。
     val currentOnTap by rememberUpdatedState(onTap)
+    val touchSlop = remember { ViewConfiguration.get(context).scaledTouchSlop }
     DisposableEffect(aMap) {
-        aMap.setOnMapClickListener { ll -> currentOnTap(Gcj02(ll.latitude, ll.longitude).toWgs84()) }
+        var downX = 0f
+        var downY = 0f
+        var downAt = 0L
+        var candidate = false
+        aMap.setOnMapTouchListener { event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    downAt = event.eventTime
+                    candidate = true
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> candidate = false
+                MotionEvent.ACTION_MOVE ->
+                    if (candidate && hypot(event.x - downX, event.y - downY) > touchSlop) candidate = false
+                MotionEvent.ACTION_UP -> {
+                    if (candidate && event.eventTime - downAt < TAP_TIMEOUT_MS) {
+                        val ll = aMap.projection.fromScreenLocation(Point(event.x.toInt(), event.y.toInt()))
+                        currentOnTap(Gcj02(ll.latitude, ll.longitude).toWgs84())
+                    }
+                    candidate = false
+                }
+                MotionEvent.ACTION_CANCEL -> candidate = false
+            }
+        }
         aMap.setOnMarkerClickListener { true }
         onDispose {
-            aMap.setOnMapClickListener(null)
+            aMap.setOnMapTouchListener(null)
             aMap.setOnMarkerClickListener(null)
         }
     }
