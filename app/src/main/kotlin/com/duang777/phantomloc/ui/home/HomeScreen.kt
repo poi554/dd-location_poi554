@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
@@ -117,6 +118,7 @@ fun HomeScreen(
     }
 
     val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
     val stackHeight = with(density) { stackHeightPx.toDp() }
     val canStart = when (ui.tab) {
         HomeTab.POINT -> ui.picked != null
@@ -143,7 +145,7 @@ fun HomeScreen(
             simulated = { (simState.value as? SimState.Running)?.position },
             camera = ui.camera,
             logoBottomMarginPx = stackHeightPx + with(density) { 8.dp.roundToPx() },
-            onTap = vm::onMapTap,
+            onTap = { focusManager.clearFocus(); vm.onMapTap(it) },
         )
 
         StatusBarScrim()
@@ -160,7 +162,7 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(10.dp))
             if (ui.query.isNotBlank()) {
-                SuggestionsCard(ui.suggestions, ui.searchStatus, onPick = vm::pick)
+                SuggestionsCard(ui.suggestions, ui.searchStatus, onPick = { focusManager.clearFocus(); vm.pick(it) })
             } else {
                 if (!HomeViewModel.hasAmapKey && !flags.keyBannerDismissed) {
                     NoticeBanner(

@@ -139,9 +139,9 @@ object JoystickOverlay {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             val metrics = context.resources.displayMetrics
-            // 默认是屏幕右侧中部的收起小球（52dp，离边 6dp）。
+            // 默认是屏幕右侧的收起小球（52dp，离边 6dp），高度取 30%，避开「回到位置」按钮和底部卡片。
             if (posX < 0) posX = metrics.widthPixels - (58 * density).toInt()
-            if (posY < 0) posY = (metrics.heightPixels * 0.42f).toInt()
+            if (posY < 0) posY = (metrics.heightPixels * 0.18f).toInt()
             x = posX
             y = posY
         }

@@ -1,7 +1,7 @@
 package com.duang777.phantomloc.ui.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.duang777.phantomloc.PhantomApp
 import com.duang777.phantomloc.geo.distanceTo
@@ -100,10 +101,13 @@ fun ContextCard(vm: HomeViewModel, ui: HomeUiState, runKind: RunKind, modifier: 
         }
     }
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val sizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
     AnimatedContent(
         targetState = panel,
-        modifier = modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
-        transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) },
+        modifier = modifier.fillMaxWidth(),
+        transitionSpec = {
+            (fadeIn(effects) togetherWith fadeOut(effects)).using(SizeTransform(clip = false) { _, _ -> sizeSpec })
+        },
         label = "contextCard",
     ) { target ->
         if (target != null) {

@@ -186,7 +186,7 @@ fun InfoChip(
     }
 }
 
-/** 滑杆：激活轨道 Volt、滑块 Ink，其余沿用 1.5.0 的 expressive 默认样式。 */
+/** 滑杆：激活轨道和滑块都是 Ink；Volt 只留给「正在模拟」，设置和编辑态不用。 */
 @Composable
 fun PhantomSlider(
     value: Float,
@@ -203,20 +203,20 @@ fun PhantomSlider(
         steps = steps,
         colors = SliderDefaults.colors(
             thumbColor = MaterialTheme.colorScheme.primary,
-            activeTrackColor = MaterialTheme.phantom.volt,
-            activeTickColor = MaterialTheme.phantom.onVolt,
+            activeTrackColor = MaterialTheme.colorScheme.primary,
+            activeTickColor = MaterialTheme.colorScheme.onPrimary,
             inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     )
 }
 
-/** 开关：打开时 Volt 底、Ink 圆点。 */
+/** 开关：打开时 Ink 底、Paper 圆点。 */
 @Composable
 fun phantomSwitchColors(): SwitchColors = SwitchDefaults.colors(
-    checkedTrackColor = MaterialTheme.phantom.volt,
-    checkedThumbColor = MaterialTheme.phantom.onVolt,
-    checkedBorderColor = MaterialTheme.phantom.onVolt,
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedBorderColor = MaterialTheme.colorScheme.primary,
     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     uncheckedThumbColor = MaterialTheme.colorScheme.outline,
     uncheckedBorderColor = Color.Transparent,

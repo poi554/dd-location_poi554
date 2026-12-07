@@ -48,7 +48,7 @@ internal class MarkerIcons(private val context: Context, dark: Boolean) {
         val c = Canvas(bmp)
         val offset = IntArray(2)
         val blurred = mask.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(dp(3f), BlurMaskFilter.Blur.NORMAL) }, offset)
-        c.drawBitmap(blurred, pad + offset[0], pad + offset[1] + dp(1.5f), paint(0x59000000.toInt()))
+        c.drawBitmap(blurred, pad + offset[0], pad + offset[1] + dp(1.5f), paint(0x59000000))
         c.drawBitmap(mask, pad, pad, null)
         BitmapDescriptorFactory.fromBitmap(bmp)
     }
