@@ -14,10 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,6 +26,8 @@ import com.duang777.phantomloc.BuildConfig
 import com.duang777.phantomloc.PhantomApp
 import com.duang777.phantomloc.data.Settings
 import com.duang777.phantomloc.sim.SpeedMode
+import com.duang777.phantomloc.ui.components.PhantomSlider
+import com.duang777.phantomloc.ui.components.phantomSwitchColors
 import com.duang777.phantomloc.ui.components.ScreenScaffold
 import com.duang777.phantomloc.ui.components.SectionCard
 import com.duang777.phantomloc.ui.components.TonalPill
@@ -98,7 +97,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSetup: () -> Unit) {
                     Switch(
                         checked = settings.autoStartJoystick,
                         onCheckedChange = { v -> repo.update { it.copy(autoStartJoystick = v) } },
-                        colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
+                        colors = phantomSwitchColors(),
                     )
                 }
             }
@@ -132,18 +131,7 @@ private fun SliderRow(
             Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text(valueText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onChange,
-            valueRange = range,
-            steps = steps,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ),
-            modifier = Modifier.height(32.dp),
-        )
+        PhantomSlider(value = value, onValueChange = onChange, valueRange = range, steps = steps, modifier = Modifier.height(32.dp))
     }
 }
 

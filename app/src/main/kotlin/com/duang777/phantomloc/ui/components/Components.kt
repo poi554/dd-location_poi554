@@ -22,8 +22,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.duang777.phantomloc.ui.theme.phantom
 
@@ -268,3 +274,51 @@ fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     return pressable(source = source, pressedScale = 0.98f, onClick = onClick)
 }
+
+/** 圆形滑块头 + 连续的粗轨道，比默认的竖条样式更接近品牌的圆润感。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PhantomSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+    steps: Int = 0,
+) {
+    val source = remember { MutableInteractionSource() }
+    val colors = SliderDefaults.colors(
+        thumbColor = MaterialTheme.colorScheme.primary,
+        activeTrackColor = MaterialTheme.colorScheme.primary,
+        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    )
+    Slider(
+        value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+        onValueChange = onValueChange,
+        modifier = modifier,
+        valueRange = valueRange,
+        steps = steps,
+        interactionSource = source,
+        colors = colors,
+        thumb = { SliderDefaults.Thumb(source, colors = colors, thumbSize = DpSize(24.dp, 24.dp)) },
+        track = { state ->
+            SliderDefaults.Track(
+                sliderState = state,
+                colors = colors,
+                thumbTrackGapSize = 0.dp,
+                trackInsideCornerSize = 4.dp,
+                drawStopIndicator = null,
+                modifier = Modifier.height(8.dp),
+            )
+        },
+    )
+}
+
+@Composable
+fun phantomSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    checkedThumbColor = Color.White,
+    checkedBorderColor = Color.Transparent,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+    uncheckedBorderColor = Color.Transparent,
+)

@@ -42,10 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +74,8 @@ import com.duang777.phantomloc.sim.SimState
 import com.duang777.phantomloc.sim.SpeedMode
 import com.duang777.phantomloc.ui.components.FloatingSurface
 import com.duang777.phantomloc.ui.components.InfoChip
+import com.duang777.phantomloc.ui.components.PhantomSlider
+import com.duang777.phantomloc.ui.components.phantomSwitchColors
 import com.duang777.phantomloc.ui.components.PillButton
 import com.duang777.phantomloc.ui.components.SegmentedTabs
 import com.duang777.phantomloc.ui.components.SelectChip
@@ -267,15 +266,10 @@ private fun EditRoutePanel(vm: HomeViewModel, ui: HomeUiState) {
             Spacer(Modifier.weight(1f))
             Text(formatKmh(ui.routeSpeedMps), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
-        Slider(
-            value = mpsToKmh(ui.routeSpeedMps).coerceIn(1f, 40f),
+        PhantomSlider(
+            value = mpsToKmh(ui.routeSpeedMps),
             onValueChange = { vm.setRouteSpeed(kmhToMps(it)) },
             valueRange = 1f..40f,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ),
             modifier = Modifier.fillMaxWidth().height(32.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -286,7 +280,7 @@ private fun EditRoutePanel(vm: HomeViewModel, ui: HomeUiState) {
             Switch(
                 checked = ui.routeLoop,
                 onCheckedChange = vm::setRouteLoop,
-                colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
+                colors = phantomSwitchColors(),
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -303,8 +297,6 @@ private fun RunningRoutePanel() {
     val state by SimController.state.collectAsState()
     val running = state as? SimState.Running ?: return
     val route = running.mode as? SimMode.Route ?: return
-    val context = LocalContext.current
-    val overlayShowing by JoystickOverlay.showing.collectAsState()
     val remaining = (route.totalMeters - route.traveledMeters).coerceAtLeast(0.0)
 
     Column {
@@ -369,11 +361,6 @@ private fun RunningRoutePanel() {
                 )
             }
             StopButton(Modifier.weight(1f))
-        }
-        if (overlayShowing) {
-            // 路线中摇杆只显示状态，留给用户随时收起。
-            Spacer(Modifier.height(8.dp))
-            TonalPill("收起摇杆", onClick = { JoystickOverlay.toggle(context) }, icon = Icons.Rounded.Gamepad, modifier = Modifier.fillMaxWidth())
         }
     }
 }

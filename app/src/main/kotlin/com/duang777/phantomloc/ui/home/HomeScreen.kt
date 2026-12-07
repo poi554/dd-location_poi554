@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -141,6 +145,8 @@ fun HomeScreen(
             logoBottomMarginPx = panelHeightPx + with(LocalDensity.current) { 32.dp.roundToPx() },
             onTap = vm::onMapTap,
         )
+
+        StatusBarScrim()
 
         // 顶部：搜索胶囊 + 设置，下面是提示条和联想列表
         Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -282,4 +288,23 @@ private fun SetupHint(count: Int, onClick: () -> Unit) {
             Text("还有 $count 项必需设置没完成，点此处理", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
         }
     }
+}
+
+/** 让状态栏图标压在地图文字上时仍然看得清。 */
+@Composable
+private fun StatusBarScrim() {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val base = MaterialTheme.colorScheme.background
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(top + 20.dp)
+            .background(
+                Brush.verticalGradient(
+                    0f to base.copy(alpha = 0.97f),
+                    0.65f to base.copy(alpha = 0.9f),
+                    1f to base.copy(alpha = 0f),
+                ),
+            ),
+    )
 }
