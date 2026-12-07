@@ -129,7 +129,7 @@ private fun PlaceList(
             ListCard(
                 icon = if (showTime) Icons.Rounded.Place else icon,
                 title = place.name,
-                subtitle = place.address ?: formatCoordinate(place.position),
+                subtitle = place.address ?: placeSubtitle(place),
                 trailing = if (showTime) formatTime(place.savedAtMillis) else null,
                 onClick = { onPick(place) },
                 onRemove = { onRemove(place) },
@@ -138,6 +138,11 @@ private fun PlaceList(
         item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
     }
 }
+
+/** 名字已经是坐标时，副标题给出精确到 6 位的 WGS-84 坐标，避免同一串数字写两遍。 */
+private fun placeSubtitle(place: Place): String =
+    if (place.name == HomeViewModel.coordinateLabel(place.position)) "地图选点 · WGS-84 " + formatCoordinate(place.position)
+    else formatCoordinate(place.position)
 
 @Composable
 private fun RouteList(items: List<SavedRoute>, onPick: (SavedRoute) -> Unit, onRemove: (SavedRoute) -> Unit) {

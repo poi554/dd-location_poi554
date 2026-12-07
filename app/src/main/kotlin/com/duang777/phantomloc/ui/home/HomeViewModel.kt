@@ -80,8 +80,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private var searchJob: Job? = null
 
-    // 选点与相机
-
     fun onMapTap(position: Wgs84) {
         val state = _ui.value
         val running = SimController.state.value as? SimState.Running
@@ -115,8 +113,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectTab(tab: HomeTab) = _ui.update { it.copy(tab = tab) }
-
-    // 搜索
 
     fun onQueryChange(text: String) {
         searchJob?.cancel()
@@ -156,8 +152,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // 定点
-
     fun toggleFavoriteOfPicked() {
         val picked = _ui.value.picked ?: return
         val added = graph.favorites.toggle(Place.create(picked.name ?: coordinateLabel(picked.position), picked.position, picked.address))
@@ -181,8 +175,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         SimController.teleport(picked.position)
         _ui.update { it.copy(heldAt = picked.position, camera = CameraCommand.Center(picked.position)) }
     }
-
-    // 路线
 
     fun undoRoutePoint() = _ui.update { it.copy(routePoints = it.routePoints.dropLast(1)) }
 
@@ -216,7 +208,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (s.routePoints.size < 2) return emit(HomeEvent.Message("路线至少需要两个点，在地图上依次点选"))
         if (!ensureReady()) return
         val first = s.routePoints.first()
-        graph.history.record(Place.create("路线起点 " + coordinateLabel(first), first))
+        graph.history.record(Place.create("路线起点", first))
         SimController.startRoute(RoutePlan(s.routePoints, s.routeSpeedMps, s.routeLoop))
     }
 

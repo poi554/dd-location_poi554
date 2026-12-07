@@ -133,7 +133,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
             initialCenter = vm.initialCenter,
             picked = when (runKind) {
-                RunKind.IDLE -> ui.picked?.position
+                RunKind.IDLE -> ui.picked?.position?.takeIf { ui.tab == HomeTab.POINT }
                 RunKind.HOLD -> ui.picked?.position?.takeIf { it != ui.heldAt }
                 RunKind.ROUTE -> null
             },
@@ -148,7 +148,6 @@ fun HomeScreen(
 
         StatusBarScrim()
 
-        // 顶部：搜索胶囊 + 设置，下面是提示条和联想列表
         Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SearchPill(
@@ -178,7 +177,6 @@ fun HomeScreen(
             }
         }
 
-        // 右侧悬浮按钮
         Column(
             Modifier
                 .align(Alignment.BottomEnd)
@@ -206,7 +204,6 @@ fun HomeScreen(
             })
         }
 
-        // 底部面板
         BottomPanel(
             vm = vm,
             ui = ui,
