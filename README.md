@@ -35,7 +35,7 @@
 
 APK 输出在 `app/build/outputs/apk/debug/app-debug.apk`。发布包用 `./gradlew assembleRelease`，输出在 `app/build/outputs/apk/release/`。两者都用仓库里的 `keystore/phantomloc.jks` 签名（别名、库密码、密钥密码都是 `phantomloc`），所以可以直接安装，签名也固定。
 
-APK 比较大（约 80 MB），因为带了高德地图 SDK 的 `arm64-v8a` 和 `armeabi-v7a` 两套原生库。
+发布包约 36 MB（开了 R8 压缩，原生库压缩打包），调试包约 55 MB。大头是高德地图 SDK 的 `arm64-v8a` 和 `armeabi-v7a` 两套原生库。装到手机上建议用发布包。
 
 ## 配置高德 Key
 
@@ -59,7 +59,7 @@ APK 比较大（约 80 MB），因为带了高德地图 SDK 的 `arm64-v8a` 和 
 **USB 调试**
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 **直接拷贝**：把 APK 发到手机（微信文件传输助手、网盘、数据线都行），在手机上点开安装。第一次装需要允许「安装未知来源应用」。
