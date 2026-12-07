@@ -59,6 +59,7 @@ import com.duang777.phantomloc.sim.SimMode
 import com.duang777.phantomloc.sim.SimState
 import com.duang777.phantomloc.sim.SpeedMode
 import com.duang777.phantomloc.ui.components.ConnectedChoice
+import com.duang777.phantomloc.ui.formatKmh
 import com.duang777.phantomloc.ui.components.DdPin
 import com.duang777.phantomloc.ui.theme.NumberStyles
 import com.duang777.phantomloc.ui.theme.OnAccent
@@ -73,10 +74,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * 悬浮摇杆是浮在别的 App 上面的，背景不可知，所以不跟主题翻转：始终是 Ink（#111318）92% 不透明，
+ * 悬浮摇杆是浮在别的 App 上面的，背景不可知，所以不跟主题翻转：始终是不透明的 Ink（#111318），
  * 白字，Volt 做强调。
  */
-private val PanelInk = Color(0xEB111318)
+private val PanelInk = Color(0xFF111318)
 private val BubbleInk = Color(0xFF111318)
 private val OnPanel = Color(0xFFF2F3EE)
 
@@ -138,7 +139,7 @@ private fun ExpandedPanel(onCollapse: () -> Unit, onStop: () -> Unit) {
     val settings by PhantomApp.graph.settings.flow.collectAsState()
     val running = state as? SimState.Running
     val routeMode = running?.mode is SimMode.Route
-    val speedText = running?.let { "%.1f m/s".format(it.speedMps) } ?: "--"
+    val speedText = running?.let { formatKmh(it.speedMps) } ?: "--"
 
     Column(
         Modifier

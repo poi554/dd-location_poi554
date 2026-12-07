@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import com.duang777.phantomloc.ui.theme.phantom
 
@@ -171,16 +173,19 @@ fun InfoChip(
     content: Color = MaterialTheme.colorScheme.onSurface,
     numeric: Boolean = false,
 ) {
+    val base = if (numeric) com.duang777.phantomloc.ui.theme.NumberStyles.Small else MaterialTheme.typography.labelMedium
     Box(
         modifier
+            .height(32.dp)
             .background(container, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
+        // 「航向 75°」这种中文混数字的胶囊会回落到系统中文字体，行框比纯数字高；居中行高让几个胶囊的文字对齐。
         Text(
             text,
             color = content,
-            style = if (numeric) com.duang777.phantomloc.ui.theme.NumberStyles.Small else MaterialTheme.typography.labelMedium,
+            style = base.copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
             maxLines = 1,
         )
     }
