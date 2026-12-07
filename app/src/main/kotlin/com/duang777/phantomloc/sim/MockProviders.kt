@@ -79,12 +79,6 @@ class MockProviders(context: Context) {
         active.clear()
     }
 
-    private fun candidateProviders(): List<String> = buildList {
-        add(LocationManager.GPS_PROVIDER)
-        add(LocationManager.NETWORK_PROVIDER)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
-    }
-
     private fun add(name: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val props = ProviderProperties.Builder()
@@ -126,7 +120,24 @@ class MockProviders(context: Context) {
             }
         }
 
-    private companion object {
-        const val JITTER_METERS = 0.5
+    companion object {
+        private const val JITTER_METERS = 0.5
+
+        private fun candidateProviders(): List<String> = buildList {
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+        }
+
+        /**
+         * 进程被杀或崩溃时，系统会保留测试定位源，并一直报最后那个位置。
+         * 每次进程启动时先清掉，不再需要时位置才会回到真实值。
+         */
+        fun clearStale(context: Context) {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            for (name in candidateProviders()) {
+                runCatching { lm.removeTestProvider(name) }
+            }
+        }
     }
 }
