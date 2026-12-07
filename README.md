@@ -7,10 +7,10 @@
 - Kotlin + Jetpack Compose + Material 3，单模块，浅色和深色两套主题。
 
 <p>
-  <img src="docs/screenshots/05-home-picked.png" width="23%" />
-  <img src="docs/screenshots/10-route-running.png" width="23%" />
-  <img src="docs/screenshots/08-joystick-overlay-moving.png" width="23%" />
-  <img src="docs/screenshots/18-dark-home-running.png" width="23%" />
+  <img src="docs/screenshots/04-home-picked.png" width="23%" />
+  <img src="docs/screenshots/07-route-running.png" width="23%" />
+  <img src="docs/screenshots/08-hold-running.png" width="23%" />
+  <img src="docs/screenshots/23-dark-hold-running.png" width="23%" />
 </p>
 
 ## 功能
@@ -71,7 +71,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 <p>
   <img src="docs/screenshots/00-consent.png" width="23%" />
   <img src="docs/screenshots/01-setup-checklist.png" width="23%" />
-  <img src="docs/screenshots/03-setup-vendor-tips.png" width="23%" />
+  <img src="docs/screenshots/02-setup-vendor-tips.png" width="23%" />
 </p>
 
 ### 打开开发者选项并选择模拟位置应用
@@ -104,16 +104,16 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 5. 点「停止」或通知里的「停止」结束。结束时测试定位源会被移除，位置恢复为系统真实定位。
 
 <p>
-  <img src="docs/screenshots/06-route-editing.png" width="23%" />
-  <img src="docs/screenshots/09-joystick-active.png" width="23%" />
-  <img src="docs/screenshots/12-library-favorites.png" width="23%" />
-  <img src="docs/screenshots/14-library-routes.png" width="23%" />
+  <img src="docs/screenshots/05-route-editing.png" width="23%" />
+  <img src="docs/screenshots/09-joystick-expanded.png" width="23%" />
+  <img src="docs/screenshots/11-library-favorites.png" width="23%" />
+  <img src="docs/screenshots/13-library-routes.png" width="23%" />
 </p>
 <p>
-  <img src="docs/screenshots/15-settings.png" width="23%" />
-  <img src="docs/screenshots/17-coordinate-dialog.png" width="23%" />
-  <img src="docs/screenshots/11-notification.png" width="23%" />
-  <img src="docs/screenshots/04-home-idle.png" width="23%" />
+  <img src="docs/screenshots/14-settings.png" width="23%" />
+  <img src="docs/screenshots/10-coordinate-dialog.png" width="23%" />
+  <img src="docs/screenshots/25-dark-route-editing.png" width="23%" />
+  <img src="docs/screenshots/03-home-idle.png" width="23%" />
 </p>
 
 ## 已知限制
