@@ -262,12 +262,13 @@ private fun VendorTipCard() {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("保活提示", style = MaterialTheme.typography.titleSmall)
-                    Text("华为 / 小米 / OPPO / vivo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("华为 / 小米 / OPPO / vivo，以及纯血鸿蒙说明", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.Rounded.ExpandMore, contentDescription = if (open) "收起" else "展开", modifier = Modifier.rotate(arrow))
             }
             AnimatedVisibility(open) {
                 Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TipLine("纯血鸿蒙（HarmonyOS 5 及以上）", "开发者选项里没有「选择模拟位置信息应用」，系统不开放虚拟定位，DD定位在这类手机上无法使用。通过卓易通、出境易安装也不行。")
                     TipLine("华为 / 荣耀（HarmonyOS 4 及以下）", "设置 → 应用和服务 → 应用启动管理 → DD定位 → 关闭自动管理，改为「手动管理」，三个开关（自启动、关联启动、后台活动）全部打开。")
                     TipLine("小米 / Redmi（HyperOS、MIUI）", "设置 → 应用设置 → 应用管理 → DD定位：「自启动」打开，省电策略选「无限制」。")
                     TipLine("OPPO / vivo / 一加", "应用详情里打开「允许自启动」「允许后台运行」，电池设置为「不限制」。")

@@ -8,9 +8,9 @@ import kotlinx.coroutines.flow.update
 
 /** 模拟启动失败的原因，UI 据此引导到设置向导。 */
 enum class SimFailure(val message: String) {
-    NOT_MOCK_APP("还没把DD定位选为「模拟位置信息应用」，请先完成设置向导"),
+    NOT_MOCK_APP("还没把DD定位选为「模拟位置信息应用」。开发者选项里找不到这一项，说明系统不支持虚拟定位（如鸿蒙 5 及以上）"),
     NO_LOCATION_PERMISSION("缺少定位权限，无法启动前台服务"),
-    NO_PROVIDER("系统拒绝了所有模拟定位源"),
+    NO_PROVIDER("系统拒绝了所有模拟定位源，这台手机可能不支持虚拟定位（如鸿蒙 5 及以上）"),
     CANNOT_START_SERVICE("系统不允许在后台启动服务，请回到应用里再试"),
 }
 
