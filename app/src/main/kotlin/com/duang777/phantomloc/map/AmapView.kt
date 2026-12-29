@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
@@ -61,12 +63,14 @@ private fun Wgs84.toLatLng(): LatLng = toGcj02().let { LatLng(it.lat, it.lng) }
 fun AmapView(
     modifier: Modifier = Modifier,
     initialCenter: Wgs84,
+    realPosition: Wgs84?,
     picked: Wgs84?,
     route: List<Wgs84>,
     traveled: () -> List<Wgs84>,
     simulated: () -> Wgs84?,
     camera: CameraCommand?,
     logoBottomMarginPx: Int,
+    onMapGesture: () -> Unit,
     onTap: (Wgs84) -> Unit,
 ) {
     val context = LocalContext.current
@@ -79,6 +83,16 @@ fun AmapView(
         MapView(context, AMapOptions().camera(CameraPosition(start, 15f, 0f, 0f))).apply { onCreate(Bundle()) }
     }
     val aMap: AMap = remember(mapView) { mapView.map }
+    var mapLoaded by remember(aMap) { mutableStateOf(false) }
+    var cancelledCamera by remember(aMap) { mutableStateOf<Long?>(null) }
+    val currentCamera by rememberUpdatedState(camera)
+    val currentOnMapGesture by rememberUpdatedState(onMapGesture)
+
+    DisposableEffect(aMap) {
+        val listener = AMap.OnMapLoadedListener { mapLoaded = true }
+        aMap.addOnMapLoadedListener(listener)
+        onDispose { aMap.removeOnMapLoadedListener(listener) }
+    }
 
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -126,6 +140,10 @@ fun AmapView(
         aMap.setOnMapTouchListener { event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    // 用户已接管地图，首屏加载完成时不能再重放旧相机指令。
+                    cancelledCamera = currentCamera?.nonce
+                    aMap.stopAnimation()
+                    currentOnMapGesture()
                     downX = event.x
                     downY = event.y
                     downAt = event.eventTime
@@ -149,6 +167,16 @@ fun AmapView(
             aMap.setOnMapTouchListener(null)
             aMap.setOnMarkerClickListener(null)
         }
+    }
+
+    DisposableEffect(aMap, realPosition, icons) {
+        val marker = realPosition?.let {
+            aMap.addMarker(
+                MarkerOptions().position(it.toLatLng()).icon(icons.realDot)
+                    .anchor(0.5f, 0.5f).zIndex(1.8f).infoWindowEnable(false),
+            )
+        }
+        onDispose { marker?.remove() }
     }
 
     DisposableEffect(aMap, picked, icons) {
@@ -239,16 +267,28 @@ fun AmapView(
     }
     DisposableEffect(aMap) { onDispose { simulatedMarker?.remove(); simulatedMarker = null } }
 
-    LaunchedEffect(aMap, camera) {
+    // 路线面板较高时，屏幕正中会被挡住。把定位锚点放在搜索栏和面板之间。
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(aMap, mapLoaded, mapSize, logoBottomMarginPx) {
+        if (!mapLoaded || mapSize == IntSize.Zero) return@LaunchedEffect
+        val middle = mapSize.height / 2
+        val bottom = mapSize.height - logoBottomMarginPx
+        val top = (104 * density).toInt()
+        val anchorY = if (bottom < middle + 32 * density && bottom > top) (top + bottom) / 2 else middle
+        aMap.setPointToCenter(mapSize.width / 2, anchorY)
+    }
+
+    // 首帧前定位可能已返回。先设置中心，地图就绪后再确认，避免初始镜头覆盖定位。
+    LaunchedEffect(aMap, camera, mapLoaded) {
+        if (camera == null || camera.nonce == cancelledCamera) return@LaunchedEffect
         when (camera) {
-            null -> Unit
             is CameraCommand.Center -> {
                 val update = if (camera.zoom != null) {
                     CameraUpdateFactory.newLatLngZoom(camera.target.toLatLng(), camera.zoom)
                 } else {
                     CameraUpdateFactory.newLatLng(camera.target.toLatLng())
                 }
-                aMap.animateCamera(update, 450, null)
+                if (mapLoaded) aMap.animateCamera(update, 450, null) else aMap.moveCamera(update)
             }
             is CameraCommand.Fit -> {
                 if (camera.points.size == 1) {
@@ -261,5 +301,5 @@ fun AmapView(
         }
     }
 
-    AndroidView(factory = { mapView }, modifier = modifier)
+    AndroidView(factory = { mapView }, modifier = modifier.onSizeChanged { mapSize = it })
 }

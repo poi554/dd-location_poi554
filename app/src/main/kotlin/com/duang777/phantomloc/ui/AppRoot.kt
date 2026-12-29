@@ -54,6 +54,7 @@ fun AppRoot(onExit: () -> Unit) {
             BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
             Box(Modifier.fillMaxSize()) {
                 HomeScreen(
+                    visible = screen == Screen.HOME,
                     onOpenLibrary = { screen = Screen.LIBRARY },
                     onOpenSettings = { screen = Screen.SETTINGS },
                     onOpenSetup = { screen = Screen.SETUP },

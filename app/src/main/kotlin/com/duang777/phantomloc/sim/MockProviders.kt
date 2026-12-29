@@ -1,7 +1,6 @@
 package com.duang777.phantomloc.sim
 
 import android.content.Context
-import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
 import android.location.provider.ProviderProperties
@@ -97,7 +96,7 @@ class MockProviders(context: Context) {
             @Suppress("DEPRECATION")
             lm.addTestProvider(
                 name, false, false, false, false, true, true, true,
-                Criteria.POWER_LOW, Criteria.ACCURACY_FINE,
+                ProviderProperties.POWER_USAGE_LOW, ProviderProperties.ACCURACY_FINE,
             )
         }
     }

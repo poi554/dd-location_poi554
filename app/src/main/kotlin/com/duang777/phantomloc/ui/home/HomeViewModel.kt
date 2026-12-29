@@ -7,6 +7,8 @@ import com.duang777.phantomloc.BuildConfig
 import com.duang777.phantomloc.PhantomApp
 import com.duang777.phantomloc.data.Place
 import com.duang777.phantomloc.data.SavedRoute
+import com.duang777.phantomloc.geo.FixResult
+import com.duang777.phantomloc.geo.requestDeviceFix
 import com.duang777.phantomloc.geo.Wgs84
 import com.duang777.phantomloc.geo.distanceTo
 import com.duang777.phantomloc.map.CameraCommand
@@ -19,6 +21,7 @@ import com.duang777.phantomloc.sim.SimMode
 import com.duang777.phantomloc.sim.SimState
 import com.duang777.phantomloc.sim.SpeedMode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +56,8 @@ data class HomeUiState(
     val suggestions: List<Place> = emptyList(),
     val searchStatus: SearchStatus = SearchStatus.Idle,
     val camera: CameraCommand? = null,
+    val realPosition: Wgs84? = null,
+    val locating: Boolean = false,
     /** 定点模拟正停在这里；地图上选中点和它重合时不再画图钉，免得和模拟标记叠在一起。 */
     val heldAt: Wgs84? = null,
 ) {
@@ -69,7 +74,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val graph = PhantomApp.graph
     private val search = PlaceSearch(app)
 
-    /** 没有历史时落在北京。 */
+    /** 等待真实定位时的底图中心，不代表设备位置。 */
     val initialCenter: Wgs84 = graph.history.items.value.firstOrNull()?.position ?: Wgs84(39.9042, 116.4074)
 
     private val _ui = MutableStateFlow(HomeUiState(routeSpeedMps = graph.settings.value.walkMps))
@@ -79,6 +84,87 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     val events: SharedFlow<HomeEvent> = _events.asSharedFlow()
 
     private var searchJob: Job? = null
+    private var locationJob: Job? = null
+    private var needsInitialFix = true
+    private var followFix = false
+
+    /** 首次进入或从设置授予定位权限后再请求。后台、弹层和模拟期间不主动定位。 */
+    fun onHomeVisible() {
+        if (!SetupChecks.hasLocationPermission(getApplication())) {
+            needsInitialFix = true
+            _ui.update { it.copy(realPosition = null) }
+            return
+        }
+        if (needsInitialFix && SimController.state.value is SimState.Idle) locate()
+    }
+
+    fun cancelLocation() {
+        if (_ui.value.locating && followFix) needsInitialFix = true
+        locationJob?.cancel()
+        locationJob = null
+        _ui.update { it.copy(locating = false) }
+    }
+
+    fun userMovedMap() {
+        followFix = false
+        needsInitialFix = false
+    }
+
+    fun locate() {
+        if (SimController.state.value is SimState.Running) {
+            val last = _ui.value.realPosition
+            if (last != null) centerOn(last)
+            emit(HomeEvent.Message(if (last != null) "蓝点为上次真实位置，停止模拟后可刷新"
+                else "正在模拟，停止后才能获取真实位置"))
+            return
+        }
+        locationJob?.cancel()
+        needsInitialFix = false
+        followFix = true
+        _ui.update { it.copy(locating = true) }
+        locationJob = viewModelScope.launch {
+            val result = try {
+                requestDeviceFix(getApplication())
+            } catch (_: SecurityException) {
+                FixResult.PermissionRequired
+            } catch (_: RuntimeException) {
+                FixResult.Failed("系统定位暂不可用，请稍后重试")
+            }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            _ui.update { it.copy(locating = false) }
+            if (SimController.state.value is SimState.Running) return@launch
+            when (result) {
+                is FixResult.Success -> {
+                    val fix = result.fix
+                    _ui.update { state ->
+                        state.copy(
+                            realPosition = fix.position,
+                            camera = if (followFix) CameraCommand.Center(fix.position, zoom = 16f) else state.camera,
+                        )
+                    }
+                    if (followFix) {
+                        val kind = if (fix.accuracy > 100f) "大致位置" else "已获取当前位置"
+                        emit(HomeEvent.Message("$kind · 精度约 ${fix.accuracy.toInt().coerceAtLeast(1)} 米"))
+                    }
+                }
+                FixResult.PermissionRequired -> {
+                    needsInitialFix = true
+                    _ui.update { it.copy(realPosition = null) }
+                    emit(HomeEvent.NeedSetup("请允许 DD定位 访问位置信息"))
+                }
+                is FixResult.Failed -> if (followFix) {
+                    val last = _ui.value.realPosition
+                    centerOn(last ?: initialCenter)
+                    val fallback = when {
+                        last != null -> "显示上次定位"
+                        graph.history.items.value.isNotEmpty() -> "显示历史位置"
+                        else -> "显示默认地图"
+                    }
+                    emit(HomeEvent.Message("${result.message}，$fallback"))
+                }
+            }
+        }
+    }
 
     fun onMapTap(position: Wgs84) {
         val state = _ui.value
@@ -91,6 +177,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pick(place: Place) {
+        userMovedMap()
         searchJob?.cancel()
         _ui.update {
             it.copy(
@@ -105,6 +192,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pickPosition(position: Wgs84) {
+        userMovedMap()
         _ui.update { it.copy(tab = HomeTab.POINT, picked = PickedPoint(position), camera = CameraCommand.Center(position, zoom = 16f)) }
     }
 
@@ -152,10 +240,26 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun toggleFavoriteOfPicked() {
-        val picked = _ui.value.picked ?: return
-        val added = graph.favorites.toggle(Place.create(picked.name ?: coordinateLabel(picked.position), picked.position, picked.address))
-        emit(HomeEvent.Message(if (added) "已加入收藏" else "已取消收藏"))
+    fun saveFavorite(picked: PickedPoint, name: String) {
+        val trimmed = name.trim().ifEmpty { return }
+        graph.favorites.add(Place.create(trimmed, picked.position, picked.address))
+        _ui.update { if (it.picked == picked) it.copy(picked = picked.copy(name = trimmed)) else it }
+        emit(HomeEvent.Message("已加入收藏"))
+    }
+
+    fun removeFavorite(place: Place) {
+        graph.favorites.remove(place.id)
+        emit(HomeEvent.Message("已取消收藏"))
+    }
+
+    fun renameFavorite(place: Place, name: String) {
+        val trimmed = name.trim().ifEmpty { return }
+        graph.favorites.rename(place.id, trimmed)
+        _ui.update { state ->
+            val picked = state.picked
+            if (picked != null && picked.position == place.position) state.copy(picked = picked.copy(name = trimmed))
+            else state
+        }
     }
 
     fun startHold() {
@@ -163,6 +267,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (!ensureReady()) return
         graph.history.record(Place.create(picked.name ?: coordinateLabel(picked.position), picked.position, picked.address))
         val mode = SimController.speedMode.value
+        userMovedMap()
+        cancelLocation()
         SimController.startHold(picked.position, mode, graph.settings.value.speedOf(mode))
         _ui.update { it.copy(heldAt = picked.position) }
     }
@@ -185,6 +291,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun setRouteLoop(loop: Boolean) = _ui.update { it.copy(routeLoop = loop) }
 
     fun loadRoute(route: SavedRoute) {
+        userMovedMap()
         _ui.update {
             it.copy(
                 tab = HomeTab.ROUTE,
@@ -209,6 +316,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (!ensureReady()) return
         val first = s.routePoints.first()
         graph.history.record(Place.create("路线起点", first))
+        userMovedMap()
+        cancelLocation()
         SimController.startRoute(RoutePlan(s.routePoints, s.routeSpeedMps, s.routeLoop))
     }
 
@@ -229,6 +338,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         fun coordinateLabel(p: Wgs84): String = String.format(Locale.US, "%.5f, %.5f", p.lat, p.lng)
+
+        // 旧版给地图选点自动生成五位小数的坐标标题，改名时无需手动删除它。
+        fun editableName(name: String?, position: Wgs84): String =
+            name.orEmpty().takeUnless { it == coordinateLabel(position) }.orEmpty()
 
         val hasAmapKey: Boolean get() = BuildConfig.AMAP_KEY.isNotBlank()
     }

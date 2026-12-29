@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -52,6 +54,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duang777.phantomloc.PhantomApp
 import com.duang777.phantomloc.map.AmapView
@@ -61,8 +64,6 @@ import com.duang777.phantomloc.sim.SimMode
 import com.duang777.phantomloc.sim.SimState
 import com.duang777.phantomloc.ui.components.FloatingSurface
 import com.duang777.phantomloc.ui.components.SoftIconButton
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 enum class RunKind { IDLE, HOLD, ROUTE }
 
@@ -74,6 +75,7 @@ private fun kindOf(state: SimState): RunKind = when ((state as? SimState.Running
 
 @Composable
 fun HomeScreen(
+    visible: Boolean,
     onOpenLibrary: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSetup: () -> Unit,
@@ -82,7 +84,7 @@ fun HomeScreen(
     val ui by vm.ui.collectAsState()
     val flags by PhantomApp.graph.flags.flow.collectAsState()
     val simState = SimController.state.collectAsState()
-    val runKind by remember { SimController.state.map(::kindOf).distinctUntilChanged() }.collectAsState(kindOf(SimController.state.value))
+    val runKind by remember { androidx.compose.runtime.derivedStateOf { kindOf(simState.value) } }
     val failure by SimController.failure.collectAsState()
 
     var stackHeightPx by remember { mutableIntStateOf(0) }
@@ -108,6 +110,20 @@ fun HomeScreen(
             }
         }
     }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, visible, runKind) {
+        if (visible && runKind == RunKind.IDLE) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                try {
+                    vm.onHomeVisible()
+                    kotlinx.coroutines.awaitCancellation()
+                } finally {
+                    vm.cancelLocation()
+                }
+            }
+        }
+    }
+
     // 服务启动失败（例如没选为模拟位置应用）
     LaunchedEffect(failure) {
         val f = failure ?: return@LaunchedEffect
@@ -129,6 +145,8 @@ fun HomeScreen(
         AmapView(
             modifier = Modifier.fillMaxSize(),
             initialCenter = vm.initialCenter,
+            realPosition = ui.realPosition,
+            onMapGesture = vm::userMovedMap,
             picked = when (runKind) {
                 RunKind.IDLE -> ui.picked?.position?.takeIf { ui.tab == HomeTab.POINT }
                 RunKind.HOLD -> ui.picked?.position?.takeIf { it != ui.heldAt }
@@ -202,21 +220,25 @@ fun HomeScreen(
             )
         }
 
-        FloatingSurface(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = stackHeight + 12.dp)
-                .size(56.dp),
-            shape = CircleShape,
+        Column(
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = stackHeight + 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                Modifier.fillMaxSize().clickable {
-                    val target = (simState.value as? SimState.Running)?.position ?: ui.picked?.position ?: vm.initialCenter
-                    vm.centerOn(target)
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.MyLocation, contentDescription = "回到位置", tint = MaterialTheme.colorScheme.onSurface)
+            if (runKind != RunKind.IDLE) {
+                LocationButton("回到模拟位置", Color(0xFFDE3737)) {
+                    (simState.value as? SimState.Running)?.let { vm.centerOn(it.position) }
+                }
+            }
+            val label = when {
+                ui.locating -> "正在获取真实位置"
+                runKind != RunKind.IDLE -> "查看上次真实位置"
+                else -> "定位到当前位置"
+            }
+            LocationButton(label, Color(0xFF1976D2), ui.locating) {
+                focusManager.clearFocus()
+                if (ui.query.isNotEmpty()) vm.clearQuery()
+                vm.locate()
             }
         }
 
@@ -244,6 +266,16 @@ fun HomeScreen(
                 vm.pickPosition(position)
             },
         )
+    }
+}
+
+@Composable
+private fun LocationButton(label: String, tint: Color, busy: Boolean = false, onClick: () -> Unit) {
+    FloatingSurface(Modifier.size(56.dp), shape = CircleShape) {
+        Box(Modifier.fillMaxSize().clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            if (busy) CircularProgressIndicator(Modifier.size(38.dp), color = tint, strokeWidth = 2.dp)
+            Icon(Icons.Rounded.MyLocation, contentDescription = label, tint = tint)
+        }
     }
 }
 

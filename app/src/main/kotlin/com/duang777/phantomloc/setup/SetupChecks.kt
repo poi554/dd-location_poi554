@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.location.provider.ProviderProperties
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -15,7 +16,7 @@ import androidx.core.content.ContextCompat
 
 /** 就绪向导里的六项检查。 */
 enum class SetupStep(val title: String, val summary: String, val required: Boolean) {
-    LOCATION("定位权限", "前台服务以「位置」类型运行，Android 14+ 启动时必须已有定位权限", true),
+    LOCATION("定位权限", "用于在首页显示当前位置，以及在 Android 14+ 启动模拟定位前台服务", true),
     NOTIFICATION("通知权限", "显示模拟中的通知，并提供停止 / 暂停按钮（Android 13+）", false),
     OVERLAY("悬浮窗权限", "在其他应用上方显示摇杆，边玩边走", false),
     DEVELOPER_OPTIONS("开启开发者选项", "关于手机里连点「版本号」7 次，再输入锁屏密码", true),
@@ -69,7 +70,7 @@ object SetupChecks {
             @Suppress("DEPRECATION")
             lm.addTestProvider(
                 LocationManager.GPS_PROVIDER, false, false, false, false, true, true, true,
-                android.location.Criteria.POWER_LOW, android.location.Criteria.ACCURACY_FINE,
+                ProviderProperties.POWER_USAGE_LOW, ProviderProperties.ACCURACY_FINE,
             )
             runCatching { lm.removeTestProvider(LocationManager.GPS_PROVIDER) }
             true

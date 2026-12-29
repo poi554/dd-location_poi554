@@ -15,18 +15,23 @@ object HistoryLog {
         (listOf(place) + log.filterNot { it.position.distanceTo(place.position) < SAME_PLACE_METERS }).take(CAPACITY)
 }
 
+internal fun List<Place>.favoriteAt(position: Wgs84): Place? =
+    firstOrNull { it.position.distanceTo(position) < SAME_PLACE_METERS }
+
 class FavoritesRepo(private val store: JsonStore<List<Place>>) {
     val items: StateFlow<List<Place>> get() = store.flow
 
-    fun isFavorite(position: Wgs84): Boolean = store.value.any { it.position.distanceTo(position) < SAME_PLACE_METERS }
-
-    /** 已收藏就取消，否则加入。返回操作后是否处于收藏状态。 */
-    fun toggle(place: Place): Boolean {
-        val exists = isFavorite(place.position)
+    // 新增与取消分开处理，重复提交不会把之前的收藏删除。
+    fun add(place: Place) {
+        val name = place.name.trim().ifEmpty { return }
         store.update { list ->
-            if (exists) list.filterNot { it.position.distanceTo(place.position) < SAME_PLACE_METERS } else listOf(place) + list
+            if (list.favoriteAt(place.position) != null) list else listOf(place.copy(name = name)) + list
         }
-        return !exists
+    }
+
+    fun rename(id: String, name: String) {
+        val trimmed = name.trim().ifEmpty { return }
+        store.update { list -> list.map { if (it.id == id) it.copy(name = trimmed) else it } }
     }
 
     fun remove(id: String) = store.update { list -> list.filterNot { it.id == id } }

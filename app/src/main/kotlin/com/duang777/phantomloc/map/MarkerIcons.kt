@@ -13,8 +13,7 @@ import com.amap.api.maps.model.BitmapDescriptorFactory
 import com.duang777.phantomloc.R
 
 /**
- * 地图标记的位图。颜色跟着主题翻转：浅色里 Ink 是近黑，深色（夜间地图）里 Ink 是近白，
- * 白边则反过来取纸面色。Volt 只出现在「正在模拟」的标记上。
+ * 选点和路线随主题翻转。真实位置固定蓝白，模拟位置固定红白，便于在日夜地图间辨认。
  */
 internal class MarkerIcons(private val context: Context, dark: Boolean) {
     private val density = context.resources.displayMetrics.density
@@ -82,8 +81,23 @@ internal class MarkerIcons(private val context: Context, dark: Boolean) {
         BitmapDescriptorFactory.fromBitmap(bmp)
     }
 
-    /** 模拟位置：22dp 的 Ink 圆带 2dp 边，中心 Volt 点，外面一圈 Volt 光圈向外脉冲扩散。 */
+    /** 蓝色静态圆点，外圈仅用于突出定位，不表示精度范围。 */
+    val realDot: BitmapDescriptor by lazy {
+        val size = dp(40f).toInt()
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val cx = size / 2f
+        c.drawCircle(cx, cx, dp(19f), paint(0x302075FF))
+        c.drawCircle(cx, cx + dp(1f), dp(10f), paint(0x44000000) { maskFilter = BlurMaskFilter(dp(2f), BlurMaskFilter.Blur.NORMAL) })
+        c.drawCircle(cx, cx, dp(10f), paint(0xFFFFFFFF.toInt()))
+        c.drawCircle(cx, cx, dp(7.5f), paint(0xFF176BF5.toInt()))
+        BitmapDescriptorFactory.fromBitmap(bmp)
+    }
+
+    /** 模拟位置：红色脉冲，白边与白色圆心。 */
     val pulseFrames: ArrayList<BitmapDescriptor> by lazy {
+        val red = 0xFFE82A38.toInt()
+        val white = 0xFFFFFFFF.toInt()
         val size = dp(104f).toInt()
         val frames = ArrayList<BitmapDescriptor>()
         val count = 20
@@ -94,12 +108,12 @@ internal class MarkerIcons(private val context: Context, dark: Boolean) {
             val cx = size / 2f
             val ringR = dp(11f) + (dp(50f) - dp(11f)) * t
             val a = ((1f - t) * 255).toInt().coerceIn(0, 255)
-            c.drawCircle(cx, cx, ringR, paint((a * 3 / 10 shl 24) or (volt and 0x00FFFFFF)))
-            c.drawCircle(cx, cx, ringR, paint((a shl 24) or (volt and 0x00FFFFFF)) { style = Paint.Style.STROKE; strokeWidth = dp(3f) })
+            c.drawCircle(cx, cx, ringR, paint((a * 3 / 10 shl 24) or (red and 0x00FFFFFF)))
+            c.drawCircle(cx, cx, ringR, paint((a shl 24) or (red and 0x00FFFFFF)) { style = Paint.Style.STROKE; strokeWidth = dp(3f) })
             c.drawCircle(cx, cx + dp(1f), dp(11f), paint(0x44000000) { maskFilter = BlurMaskFilter(dp(3f), BlurMaskFilter.Blur.NORMAL) })
-            c.drawCircle(cx, cx, dp(11f), paint(paper))
-            c.drawCircle(cx, cx, dp(9f), paint(ink))
-            c.drawCircle(cx, cx, dp(4.5f), paint(volt))
+            c.drawCircle(cx, cx, dp(11f), paint(white))
+            c.drawCircle(cx, cx, dp(9f), paint(red))
+            c.drawCircle(cx, cx, dp(3f), paint(white))
             frames += BitmapDescriptorFactory.fromBitmap(bmp)
         }
         frames

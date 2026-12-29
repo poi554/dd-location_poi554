@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.duang777.phantomloc.PhantomApp
+import com.duang777.phantomloc.data.favoriteAt
+import com.duang777.phantomloc.ui.components.FavoriteNameDialog
 import com.duang777.phantomloc.geo.distanceTo
 import com.duang777.phantomloc.overlay.JoystickOverlay
 import com.duang777.phantomloc.sim.SimController
@@ -130,10 +133,19 @@ fun ContextCard(vm: HomeViewModel, ui: HomeUiState, runKind: RunKind, modifier: 
 private fun PickedPanel(vm: HomeViewModel, ui: HomeUiState) {
     val favorites by PhantomApp.graph.favorites.items.collectAsState()
     val picked = ui.picked ?: return
-    val isFavorite = favorites.any { it.position.distanceTo(picked.position) < 2.0 }
+    val favorite = favorites.favoriteAt(picked.position)
+    var naming by rememberSaveable(picked) { mutableStateOf(false) }
+    if (naming) {
+        FavoriteNameDialog(
+            title = "收藏地点",
+            initialName = HomeViewModel.editableName(picked.name, picked.position),
+            onDismiss = { naming = false },
+            onSave = { name -> naming = false; vm.saveFavorite(picked, name) },
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(picked.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(favorite?.name ?: picked.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (picked.address != null) {
                 Text(
                     picked.address,
@@ -152,9 +164,9 @@ private fun PickedPanel(vm: HomeViewModel, ui: HomeUiState) {
             )
         }
         SoftIconButton(
-            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-            if (isFavorite) "取消收藏" else "收藏",
-            onClick = vm::toggleFavoriteOfPicked,
+            if (favorite != null) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            if (favorite != null) "取消收藏" else "收藏",
+            onClick = { if (favorite == null) naming = true else vm.removeFavorite(favorite) },
         )
     }
 }

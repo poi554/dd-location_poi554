@@ -14,10 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Star
@@ -25,20 +24,17 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +47,7 @@ import com.duang777.phantomloc.data.SavedRoute
 import com.duang777.phantomloc.geo.distanceTo
 import com.duang777.phantomloc.ui.components.ConnectedChoice
 import com.duang777.phantomloc.ui.components.DdPin
+import com.duang777.phantomloc.ui.components.FavoriteNameDialog
 import com.duang777.phantomloc.ui.components.ScreenScaffold
 import com.duang777.phantomloc.ui.components.SegmentGap
 import com.duang777.phantomloc.ui.components.SegmentedItem
@@ -62,7 +59,6 @@ import com.duang777.phantomloc.ui.formatDistance
 import com.duang777.phantomloc.ui.formatKmh
 import com.duang777.phantomloc.ui.home.HomeViewModel
 import com.duang777.phantomloc.ui.theme.NumberStyles
-import com.duang777.phantomloc.ui.theme.phantom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -84,6 +80,16 @@ fun LibraryScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
     val history by graph.history.items.collectAsState()
     val routes by graph.routes.items.collectAsState()
     var tab by rememberSaveable { mutableStateOf(LibraryTab.FAVORITES) }
+
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    favorites.firstOrNull { it.id == editingId }?.let { place ->
+        FavoriteNameDialog(
+            title = "修改地点名称",
+            initialName = HomeViewModel.editableName(place.name, place.position),
+            onDismiss = { editingId = null },
+            onSave = { name -> editingId = null; vm.renameFavorite(place, name) },
+        )
+    }
 
     ScreenScaffold(
         title = "收藏与历史",
@@ -113,6 +119,7 @@ fun LibraryScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
                     showTime = false,
                     onPick = { vm.pick(it); onBack() },
                     onRemove = { graph.favorites.remove(it.id) },
+                    onRename = { editingId = it.id },
                 )
                 LibraryTab.HISTORY -> PlaceList(
                     items = history,
@@ -142,85 +149,73 @@ private fun PlaceList(
     showTime: Boolean,
     onPick: (Place) -> Unit,
     onRemove: (Place) -> Unit,
+    onRename: ((Place) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return EmptyState(emptyTitle, emptyHint)
     val icon = if (tab == LibraryTab.FAVORITES) Icons.Rounded.Star else Icons.Rounded.History
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
-        itemsIndexed(items, key = { _, it -> it.id }) { index, place ->
-            SwipeRow(shape = segmentShape(index, items.size), onRemove = { onRemove(place) }, modifier = Modifier.animateItem()) { shape ->
-                ListRow(
-                    shape = shape,
-                    polygon = tab.polygon(),
-                    icon = icon,
-                    title = place.name,
-                    subtitle = place.address ?: placeSubtitle(place),
-                    trailing = if (showTime) formatTime(place.savedAtMillis) else null,
-                    onClick = { onPick(place) },
-                )
-            }
-        }
-        item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
+    SwipeList(items, Place::id, onPick, onRemove) { place, shape, select ->
+        ListRow(
+            shape = shape,
+            polygon = tab.polygon(),
+            icon = icon,
+            title = if (onRename == null) place.name else
+                HomeViewModel.editableName(place.name, place.position).ifBlank { "未命名地点" },
+            subtitle = place.address?.takeIf { it.isNotBlank() } ?: formatCoordinate(place.position),
+            onRename = onRename?.let { rename -> { rename(place) } },
+            trailing = if (showTime) formatTime(place.savedAtMillis) else null,
+            onClick = select,
+        )
     }
 }
-
-/** 名字已经是坐标时，副标题给出精确到 6 位的 WGS-84 坐标，避免同一串数字写两遍。 */
-private fun placeSubtitle(place: Place): String =
-    if (place.name == HomeViewModel.coordinateLabel(place.position)) "坐标点 · WGS-84 " + formatCoordinate(place.position)
-    else formatCoordinate(place.position)
 
 @Composable
 private fun RouteList(items: List<SavedRoute>, onPick: (SavedRoute) -> Unit, onRemove: (SavedRoute) -> Unit) {
     if (items.isEmpty()) return EmptyState("还没有保存的路线", "在「路线」页画好路线后，点保存图标")
+    SwipeList(items, SavedRoute::id, onPick, onRemove) { route, shape, select ->
+        val meters = route.points.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        ListRow(
+            shape = shape,
+            polygon = LibraryTab.ROUTES.polygon(),
+            icon = Icons.Rounded.Route,
+            title = route.name,
+            subtitle = "${route.points.size} 个点 · ${formatDistance(meters)} · ${formatKmh(route.speedMps)}" + if (route.loop) " · 循环" else "",
+            trailing = formatTime(route.savedAtMillis),
+            onClick = select,
+        )
+    }
+}
+
+/** 每个列表只展开一行。展开状态跟随条目 ID，不会传给删除后补位的下一行。 */
+@Composable
+private fun <T> SwipeList(
+    items: List<T>,
+    id: (T) -> String,
+    onPick: (T) -> Unit,
+    onRemove: (T) -> Unit,
+    row: @Composable (T, Shape, () -> Unit) -> Unit,
+) {
+    var openId by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
-        itemsIndexed(items, key = { _, it -> it.id }) { index, route ->
-            val meters = route.points.zipWithNext { a, b -> a.distanceTo(b) }.sum()
-            SwipeRow(shape = segmentShape(index, items.size), onRemove = { onRemove(route) }, modifier = Modifier.animateItem()) { shape ->
-                ListRow(
-                    shape = shape,
-                    polygon = LibraryTab.ROUTES.polygon(),
-                    icon = Icons.Rounded.Route,
-                    title = route.name,
-                    subtitle = "${route.points.size} 个点 · ${formatDistance(meters)} · ${formatKmh(route.speedMps)}" + if (route.loop) " · 循环" else "",
-                    trailing = formatTime(route.savedAtMillis),
-                    onClick = { onPick(route) },
-                )
+        itemsIndexed(items, key = { _, item -> id(item) }) { index, item ->
+            val key = id(item)
+            val shape = segmentShape(index, items.size)
+            SwipeRow(
+                modifier = Modifier.animateItem(),
+                shape = shape,
+                expanded = openId == key,
+                onExpandedChange = { openId = if (it) key else null },
+                onDelete = {
+                    if (openId == key) {
+                        openId = null
+                        onRemove(item)
+                    }
+                },
+            ) {
+                row(item, shape) { if (openId != null) openId = null else onPick(item) }
             }
         }
         item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
     }
-}
-
-/** 左滑删除：露出 Stop 色的底和垃圾桶，松手就删。底的圆角跟条目一致。 */
-@Composable
-private fun SwipeRow(shape: Shape, onRemove: () -> Unit, modifier: Modifier = Modifier, content: @Composable (Shape) -> Unit) {
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) {
-                onRemove()
-                true
-            } else {
-                false
-            }
-        },
-    )
-    SwipeToDismissBox(
-        state = state,
-        modifier = modifier.clip(shape),
-        enableDismissFromStartToEnd = false,
-        backgroundContent = {
-            Box(
-                Modifier.fillMaxSize().background(MaterialTheme.phantom.stop),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(
-                    Icons.Rounded.DeleteOutline,
-                    contentDescription = "删除",
-                    tint = MaterialTheme.phantom.onStop,
-                    modifier = Modifier.padding(end = 24.dp),
-                )
-            }
-        },
-    ) { content(shape) }
 }
 
 @Composable
@@ -232,6 +227,7 @@ private fun ListRow(
     subtitle: String,
     trailing: String?,
     onClick: () -> Unit,
+    onRename: (() -> Unit)? = null,
 ) {
     SegmentedItem(shape, onClick = onClick) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -240,6 +236,9 @@ private fun ListRow(
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (onRename != null) {
+                SoftIconButton(Icons.Rounded.Edit, "修改地点名称", onClick = onRename)
             }
             if (trailing != null) {
                 Spacer(Modifier.size(8.dp))
